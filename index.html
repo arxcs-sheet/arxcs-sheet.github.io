@@ -785,6 +785,32 @@ function cleanupBlankRows(){
   (S.pinned||[]).forEach(id=>{ const c=S.candidates.find(x=>x.id===id); if(c && isBlank(c)) enqueue("c/"+id,()=>S.db.doc("candidates/"+id).update({deleted:true})).catch(()=>{}); });
   S.pinned=(S.pinned||[]).filter(id=>{ const c=S.candidates.find(x=>x.id===id); return c && !isBlank(c); });
 }
+// マガジン画面の「＋ 行を追加」：ルート「マガジン」の学生を自分のシートに追加（名前を入れるまで一番上に固定）
+const isBlankMag = c => !fullName(c) && !String(c.instagram||"").trim() && !c.mzInterviewDate && !c.mzPostDate && !c.mzCanva && !c.magazineUrl && !c.mzNote;
+function cleanupBlankMag(){
+  (S.magPinned||[]).forEach(id=>{ const c=S.candidates.find(x=>x.id===id); if(c && isBlankMag(c)) enqueue("c/"+id,()=>S.db.doc("candidates/"+id).update({deleted:true})).catch(()=>{}); });
+  S.magPinned=(S.magPinned||[]).filter(id=>{ const c=S.candidates.find(x=>x.id===id); return c && !isBlankMag(c); });
+}
+async function addBlankMag(){
+  if(!S.db || S.addingRow) return;
+  const focusName=id=>{ const el=document.querySelector(`input[data-id="${id}"][data-field="name"]`); if(el){ el.scrollIntoView({block:"center"}); el.focus(); } };
+  const blank=(S.magPinned||[]).map(id=>S.candidates.find(c=>c.id===id)).find(c=>c && isBlankMag(c));
+  const f=S.magF=S.magF||{}; f.mag={...(f.mag||{}), month:"", status:""}; if(S.q) S.q.mag="";
+  if(blank){ render(true); focusName(blank.id); return; }
+  S.addingRow=true;
+  const now=new Date().toISOString();
+  const data={ ownerUid:S.me, member:memberName(S.me), lastName:"", firstName:"", lastNameFurigana:"", firstNameFurigana:"", university:"", gradYear:"", club:"", route:"マガジン", accountName:"", instagram:"",
+    interview1:"", interview2:"", interview3:"", a2:"", dml:"", proposal:"", proposalDate:"", participationDate:"", enrolled:"", declined:"",
+    memo:"", minutes:"", eventEntries:[], initialActionDate:"", stage:"lead", contactedAt:todayStr(), createdAt:now, updatedBy:S.me, mzManual:true, mzStatus:"未着手" };
+  try{
+    const ref=S.db.collection("candidates").doc(); const id=ref.id;
+    S.magPinned=[id, ...(S.magPinned||[])];
+    S.candidates=[...S.candidates, {...data, id}]; if(S.absorbLocal) S.absorbLocal(id, data);
+    render(true); focusName(id);
+    await ref.set(data);
+  }catch(e){ writeFailed(e); }
+  S.addingRow=false;
+}
 async function addBlankLead(){
   if(!S.db || S.addingRow) return;
   // まだ何も書いていない新しい行があれば、新しく作らずにそこへ移動する
@@ -1061,7 +1087,7 @@ function filterOv(scopeUid, f){
 const MAG_STATUSES=["未着手","インタビュー完了","写真待ち","作成中","チェック依頼","チェック完了","投稿予約完了","投稿完了","見送り"];
 // ルートが「マガジン」で面談日（IAAの面談1回目、またはマガジンの取材日）が決まった学生。
 // すでに取材が進んでいる（進捗が未着手以外の）学生は、面談日が空でも表示したままにする
-const isMag = c => (/マガジン/.test(c.route||"") && (isDate(c.interview1) || isDate(c.mzInterviewDate))) || (!!c.mzStatus && c.mzStatus!=="未着手");
+const isMag = c => (/マガジン/.test(c.route||"") && (isDate(c.interview1) || isDate(c.mzInterviewDate))) || (!!c.mzStatus && c.mzStatus!=="未着手") || !!c.mzManual; // mzManual＝マガジン画面から追加した人
 const magStatus = c => MAG_STATUSES.includes(c.mzStatus) ? c.mzStatus : "未着手";
 const magPill = st => `<span class="pill m-${esc(st)}">${esc(st)}</span>`;
 // ユーザーネームの表示用：URLや@つきで入っていても「@ハンドル」にそろえる
@@ -1091,7 +1117,8 @@ const magOpenDays = c => { const e=magElapsed(c); return e&&e.kind==="open"?e.d:
 const magMonth = c => isDate(c.mzPostDate) ? c.mzPostDate.slice(0,7) : "";
 function renderMag(all){
   const key=all?"magall":"mag";
-  const base=(all?S.candidates:mine()).filter(c=>isMag(c) && nameOf(c));
+  const pinnedIds=all?[]:(S.magPinned||[]);
+  const base=(all?S.candidates:mine()).filter(c=>isMag(c) && (nameOf(c) || pinnedIds.includes(c.id)));
   const f=S.magF=S.magF||{}; const ff=f[key]=f[key]||{};
   const fm=all?(ff.member||""):"";
   const pool=fm?base.filter(c=>c.ownerUid===fm):base;
@@ -1104,7 +1131,8 @@ function renderMag(all){
   const list=st?byMonth.filter(c=>magStatus(c)===st):byMonth;
   const rank=Object.fromEntries(MAG_STATUSES.map((x,i)=>[x,i]));
   const sortEl=(ff.sort||"elapsed")==="elapsed";
-  const open=list.filter(c=>!["投稿完了","見送り"].includes(magStatus(c))).sort((a,b)=> sortEl ? (magOpenDays(b)-magOpenDays(a) || rank[magStatus(b)]-rank[magStatus(a)]) : (rank[magStatus(b)]-rank[magStatus(a)] || (a.mzInterviewDate||"9").localeCompare(b.mzInterviewDate||"9")));
+  const fresh=list.filter(c=>pinnedIds.includes(c.id));
+  const open=list.filter(c=>!pinnedIds.includes(c.id)&&!["投稿完了","見送り"].includes(magStatus(c))).sort((a,b)=> sortEl ? (magOpenDays(b)-magOpenDays(a) || rank[magStatus(b)]-rank[magStatus(a)]) : (rank[magStatus(b)]-rank[magStatus(a)] || (a.mzInterviewDate||"9").localeCompare(b.mzInterviewDate||"9")));
   const done=list.filter(c=>magStatus(c)==="投稿完了").sort((a,b)=>(b.mzPostDate||"").localeCompare(a.mzPostDate||""));
   const skip=list.filter(c=>magStatus(c)==="見送り");
   const canEdit=c=>S.canWrite && (c.ownerUid===S.me || S.isAdmin);
@@ -1114,9 +1142,9 @@ function renderMag(all){
     const tx=v=>esc(v||"")||"—"; const lk=(v,kind)=>{ const h=linkHref(kind,v); return h?`<a class="lk-go" href="${esc(h)}" target="_blank" rel="noopener noreferrer">↗</a>`:`<span class="lk-go off">—</span>`; };
     return `<tr data-row="${c.id}"${qAttr(key,c,[magStatus(c),c.mzNote,c.mzNo].join(" "))}>
       <td class="num stk0">${ed?cell(c.id,"mzNo",c.mzNo,"text","w-xs"):(c.mzNo?esc(c.mzNo):no)}</td>
-      <td class="stk1">${profileLine(c)}</td>
+      <td class="stk1">${ed?`<div class="name-cell">${cell(c.id,"name",fullName(c),"text","w-name")}<button class="info-btn" data-open-student="${c.id}" title="学生情報・ログを開く" tabindex="-1">ⓘ</button></div>${[c.university,c.gradYear,c.club].filter(Boolean).length?`<div class="pm" style="font-size:11px;color:var(--sub);margin-top:2px">${esc([c.university,c.gradYear,c.club].filter(Boolean).join("・"))}</div>`:""}`:profileLine(c)}</td>
       ${all?`<td style="white-space:nowrap;font-weight:700">${esc(ownerOf(c))}</td>`:""}
-      <td class="mz-user"><div class="mz-u">${(()=>{ const h=magHandle(c); return h?`<span class="mz-h" title="${esc(h)}">${esc(h)}</span>`:`<span class="mz-h note">—</span>`; })()}${insta?`<a class="lk-go" href="${esc(insta)}" target="_blank" rel="noopener" title="Instagramを開く">↗</a>`:`<span class="lk-go off">—</span>`}</div></td>
+      <td class="mz-user">${ed?`<div class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</div>`:`<div class="mz-u">${(()=>{ const h=magHandle(c); return h?`<span class="mz-h" title="${esc(h)}">${esc(h)}</span>`:`<span class="mz-h note">—</span>`; })()}${insta?`<a class="lk-go" href="${esc(insta)}" target="_blank" rel="noopener" title="Instagramを開く">↗</a>`:`<span class="lk-go off">—</span>`}</div>`}</td>
       <td>${ed?cell(c.id,"mzInterviewDate",c.mzInterviewDate,"date","w-date"):tx(md(c.mzInterviewDate))}</td>
       <td>${ed?cell(c.id,"mzPostDate",c.mzPostDate,"date","w-date"):tx(md(c.mzPostDate))}</td>
       <td>${ed?`<select class="cell mz-st" data-id="${c.id}" data-field="mzStatus">${MAG_STATUSES.map(x=>`<option${magStatus(c)===x?" selected":""}>${x}</option>`).join("")}</select>`:magPill(magStatus(c))}</td>
@@ -1126,7 +1154,7 @@ function renderMag(all){
       <td>${ed?cell(c.id,"mzNote",c.mzNote,"text","w-memo"):`<span class="note">${esc(c.mzNote||"")}</span>`}</td>
       <td style="white-space:nowrap">${md(c.contactedAt)||""}</td></tr>`; };
   const sec=(label,arr)=>arr.length?`<tr class="mag-sec"><td colspan="${cols}">${label}（${arr.length}人）</td></tr>`+arr.map(row).join(""):"";
-  const body=sec("進行中",open)+sec("投稿完了",done)+sec("見送り",skip) || `<tr class="empty-row"><td colspan="${cols}">${base.length?"条件に合う人がいません":(all?"ルートが「マガジン」の学生はまだいません":"ルートが「マガジン」で面談日が決まった学生はまだいません。見込み顧客でルートを「マガジン」にして面談日（IAA）を入れると、ここに自動で表示されます")}</td></tr>`;
+  const body=sec("新しく追加",fresh)+sec("進行中",open)+sec("投稿完了",done)+sec("見送り",skip) || `<tr class="empty-row"><td colspan="${cols}">${base.length?"条件に合う人がいません":(all?"ルートが「マガジン」の学生はまだいません":"ルートが「マガジン」で面談日が決まった学生はまだいません。見込み顧客でルートを「マガジン」にして面談日（IAA）を入れると、ここに自動で表示されます")}</td></tr>`;
   const monLabel=m=>`${Number(m.slice(0,4))!==new Date().getFullYear()?m.slice(0,4)+"年":""}${Number(m.slice(5,7))}月`;
   const openN=pool.filter(c=>!["投稿完了","見送り"].includes(magStatus(c))).length;
   // 全体：担当者ごとの進捗の表
@@ -1179,9 +1207,10 @@ function renderMag(all){
     <div class="mag-sum">${MAG_STATUSES.filter(x=>counts[x]||x===st).map(x=>`<button class="${st===x?"active":""}" data-magf="status" data-v="${st===x?"":esc(x)}"><b>${counts[x]||0}</b>${magPill(x)}</button>`).join("")}</div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><span class="note">進行中の並び順：</span><button class="chip${sortEl?" active":""}" data-magf="sort" data-v="elapsed">経過日数が長い順</button><button class="chip${sortEl?"":" active"}" data-magf="sort" data-v="status">進捗順</button>
       ${(()=>{ const n=byMonth.filter(c=>magOpenDays(c)>=MAG_ALERT).length, w=byMonth.filter(c=>{const d=magOpenDays(c); return d>=MAG_WARN&&d<MAG_ALERT;}).length; return `<span class="mz-el el-bad" style="margin-left:6px">${MAG_ALERT}日以上 ${n}人</span><span class="mz-el el-warn">${MAG_WARN}〜${MAG_ALERT-1}日 ${w}人</span>`; })()}</div>
+    ${!all&&S.canWrite?`<div style="margin-bottom:8px"><button class="add-row-btn" id="magAddRow" style="width:auto;padding:8px 16px">＋ 行を追加</button> <span class="note">ルートが「マガジン」の学生として、自分のシートに追加されます（見込み顧客にも入ります）</span></div>`:""}
     ${qBox(key,list.length,"名前・ユーザーネーム・担当者・進捗で検索")}
     <div class="scrollx"><table class="t iaa-t mag-t"><tr><th class="stk0">No.</th><th class="stk1">名前</th>${all?"<th>担当者</th>":""}<th class="mz-user">ユーザーネーム</th><th>取材日</th><th>投稿日</th><th>進捗</th><th title="インタビュー完了（取材日）から今日まで。投稿完了の人は取材から投稿までの日数">取材からの経過</th><th>Canvaリンク</th><th>インタビュー原稿・写真ドライブ</th><th>備考</th><th>登録日</th></tr>${body}${qNoHit(key,cols)}</table></div>
-    <p class="note" style="margin-top:6px">ルートが「マガジン」で、面談日（面談1回目）が決まった学生が自動で表示されます。名前・ユーザーネームは見込み顧客の内容がそのまま出ます。インタビュー原稿のリンクは、IAAの「マガジン原稿」と同じ欄です。</p>`;
+    <p class="note" style="margin-top:6px">ルートが「マガジン」で、面談日（面談1回目）が決まった学生が自動で表示されます。「＋ 行を追加」から自由に追加することもできます。名前・ユーザーネームは見込み顧客と同じデータです（どちらで直しても両方に反映）。インタビュー原稿のリンクは、IAAの「マガジン原稿」と同じ欄です。</p>`;
 }
 // 全体リストの上部：チーム全員の「日程調整中」（担当者・調整中にしてからの日数・見込み登録からの日数）
 function renderTeamSched(){
@@ -1650,7 +1679,7 @@ function bindApp(){
   const bs=document.getElementById("backToSelf");
   if(bs) bs.onclick=()=>{ S.actingAs=null; S.me=S.account?S.account.memberId:null; S.tab="admin"; render(true); };
   const nb=document.getElementById("navMenuBtn"); if(nb) nb.onclick=()=>{ S.navOpen=!S.navOpen; render(true); };
-  $$("[data-tab]",app).forEach(b=>b.onclick=()=>{ if(S.tab==="lead" && b.dataset.tab!=="lead") cleanupBlankRows(); if(S.tab!==b.dataset.tab) S.limit={}; S.tab=b.dataset.tab; LS.set("arxcs_tab",S.tab); S.navOpen=false; render(true); });
+  $$("[data-tab]",app).forEach(b=>b.onclick=()=>{ if(S.tab==="lead" && b.dataset.tab!=="lead") cleanupBlankRows(); if(S.tab==="mag" && b.dataset.tab!=="mag") cleanupBlankMag(); if(S.tab!==b.dataset.tab) S.limit={}; S.tab=b.dataset.tab; LS.set("arxcs_tab",S.tab); S.navOpen=false; render(true); });
 
   // セル編集（確定時に保存）
   $$("input[data-id],select[data-id]",app).forEach(el=>{ el.onchange=()=>saveField(el.dataset.id, el.dataset.field, el.value.trim()); });
@@ -1726,6 +1755,7 @@ function bindApp(){
 
   // 日程調整
   $$("[data-sched-start]",app).forEach(b=>b.onclick=()=>startSched(b.dataset.schedStart));
+  const mar=document.getElementById("magAddRow"); if(mar) mar.onclick=addBlankMag;
   $$("[data-magf]",app).forEach(b=>b.onclick=()=>{ const key=S.tab; const f=S.magF=S.magF||{}; const ff=f[key]=f[key]||{}; ff[b.dataset.magf]=b.dataset.v; if(!["status","sort","pmode"].includes(b.dataset.magf)) ff.status=""; render(true); });
   $$("[data-mag-member]",app).forEach(b=>b.onclick=()=>{ const f=S.magF=S.magF||{}; const ff=f.magall=f.magall||{}; ff.member=ff.member===b.dataset.magMember?"":b.dataset.magMember; ff.status=""; render(true); });
   $$("[data-sched-go]",app).forEach(b=>b.onclick=()=>{ S.tab="sched"; S.focusRow=b.dataset.schedGo; LS.set("arxcs_tab",S.tab); render(true); });
