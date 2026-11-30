@@ -166,6 +166,14 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .kpi-cell{cursor:pointer}.kpi-cell:hover{background:#eef3ff !important;text-decoration:underline}
 .kpi-drill{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fbfcfe}
 .kpi-drill-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}.kpi-drill-h .btn{margin-left:auto}
+.name-cell{display:flex;align-items:center;gap:4px}.info-btn{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--sub);font-weight:800;cursor:pointer;font-size:13px;line-height:1}.info-btn:hover{border-color:var(--ink);color:var(--ink)}
+.pn[data-open-student]{cursor:pointer;text-decoration:underline dotted #b8c0cc;text-underline-offset:3px}.pn[data-open-student]:hover{text-decoration-color:var(--ink)}
+.student-modal{max-width:980px;text-align:left}.sm-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:8px}.sm-name{font-size:20px;font-weight:900}.sm-name .pf{font-size:12px;color:var(--sub);font-weight:600}
+.student-modal h4{margin:16px 0 6px;font-size:14px}.sm-memo{background:#f7f8fa;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:6px}
+.sm-ev td{vertical-align:top}.sm-ev .cell{min-width:110px}.sm-ev select.cell[data-sev-f="event"]{min-width:210px}textarea.cell.sev-fb{min-width:220px;min-height:54px;resize:vertical;font:inherit}
+.slog-list{border-left:2px solid var(--line);margin-left:6px;padding-left:12px}.slog{display:flex;gap:12px;padding:6px 0;position:relative}.slog::before{content:"";position:absolute;left:-18px;top:11px;width:10px;height:10px;border-radius:50%;background:#cbd5e1}
+.slog.ev::before{background:#f59e0b}.slog.step::before{background:#3b82f6}.slog.good::before{background:#16a34a}.slog.bad::before{background:#9ca3af}.slog.mag::before{background:#a855f7}.slog.sched::before{background:#06b6d4}
+.slog-d{flex:none;width:88px;font-size:12px;color:var(--sub);font-weight:700;padding-top:1px}.slog-b{font-size:13px}.slog-t{white-space:pre-wrap;color:#374151;margin-top:2px}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -375,7 +383,9 @@ const md = v => isDate(v) ? Number(v.slice(5,7))+"/"+Number(v.slice(8,10)) : (v|
 function diffDays(a,b){ if(!isDate(a)||!isDate(b)) return null; return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/86400000); }
 const fullName = c => [c&&c.lastName||"", c&&c.firstName||""].filter(Boolean).join(" ");
 const fullFuri = c => [c&&c.lastNameFurigana||"", c&&c.firstNameFurigana||""].filter(Boolean).join(" ");
-const nameOf = c => fullName(c) || c.accountName || "";
+// SNS（Instagram）のユーザー名：Instagram欄（URL・@ユーザー名）を優先し、なければ旧「アカウント名」欄
+function snsHandle(c){ let v=String((c&&(c.instagram||c.accountName))||"").trim(); if(!v) return ""; const m=v.match(/instagram\.com\/([^/?#\s]+)/i); if(m) return m[1]; if(/^https?:/i.test(v)) return ""; return v.split(/[,、\s]+/)[0].replace(/^[@＠]+/,""); }
+const nameOf = c => fullName(c) || (snsHandle(c)?"@"+snsHandle(c):"");
 const nameKey = c => fullName(c).normalize("NFKC").replace(/[\s　]+/g,"").toLowerCase();
 const normHandle = s => (s||"").trim().replace(/^[@＠]+/,"").toLowerCase();
 function splitName(v){ const t=String(v||"").trim().replace(/　/g," ").replace(/\s+/g," "); if(!t) return ["",""]; const i=t.indexOf(" "); return i<0?[t,""]:[t.slice(0,i),t.slice(i+1)]; }
@@ -397,13 +407,28 @@ const PROGRESS_DATE_FIELDS = ["interview1","interview2","interview3","a2","dml",
 function latestActionDate(c){ let l=""; PROGRESS_DATE_FIELDS.forEach(f=>{ if(c[f] && c[f]>l) l=c[f]; }); return l; }
 function computeStage(c){ if(c.proposal==="イベント") return "event"; if(c.interview1) return "interview"; if(c.initialActionDate) return "event"; return ["interview","event"].includes(c.legacySourceStage) ? c.legacySourceStage : "lead"; }
 const isIaa = c => !!c.interview1;
-const eventEntriesOf = c => Array.isArray(c.eventEntries) ? c.eventEntries : (c.eventName ? [c.eventName] : []);
+const eventEntriesOf = c => Array.isArray(c.eventLog) ? c.eventLog.map(e=>e.event).filter(Boolean) : Array.isArray(c.eventEntries) ? c.eventEntries : (c.eventName ? [c.eventName] : []);
+/* イベント（管理画面で追加・変更）：masters.eventDefs = [{id,name,date,place,active}]。古い masters.events（名前だけ）からも作る */
+function guessEventDate(n){ const m=/(20\d{2})\D{0,4}?(\d{1,2})月(\d{1,2})日/.exec(n||""); return m?`${m[1]}-${String(m[2]).padStart(2,"0")}-${String(m[3]).padStart(2,"0")}`:""; }
+function eventDefs(){ const m=M(); if(Array.isArray(m.eventDefs)) return m.eventDefs; return (m.events||[]).map((n,i)=>({id:"ev"+i,name:n,date:guessEventDate(n),place:"",active:true})); }
+const eventNames = () => eventDefs().filter(e=>e.active!==false).map(e=>e.name);
+const eventDefByName = n => eventDefs().find(e=>e.name===n);
+const EV_STATUSES=["参加","申込","欠席"];
+/* 学生ごとのイベント参加ログ：c.eventLog = [{id,event,date,status,action,feedback,feedbackUrl}]。古いデータ（eventEntries：名前だけ）は参加として扱う */
+function eventsOf(c){
+  if(Array.isArray(c.eventLog)) return c.eventLog.map(e=>({...e, date:e.date||(eventDefByName(e.event)||{}).date||""}));
+  return eventEntriesOf(c).map((n,i)=>({id:"l"+i, event:n, date:(eventDefByName(n)||{}).date||"", status:"参加", action:"", feedback:"", feedbackUrl:""}));
+}
+function saveEvents(id, list){
+  const clean=list.map(e=>({id:e.id||("e"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)), event:e.event||"", date:e.date||"", status:e.status||"参加", action:e.action||"", feedback:e.feedback||"", feedbackUrl:e.feedbackUrl||""}));
+  return savePatch(id, {eventLog:clean, eventEntries:clean.map(e=>e.event).filter(Boolean)});
+}
 const isEventC = c => !!c.initialActionDate || c.proposal==="イベント" || eventEntriesOf(c).length>0;
 const progressOf = c => computeStatus(c) || (computeStage(c)==="event" ? "イベント" : "見込み");
 const mine = () => S.candidates.filter(c=>c.ownerUid===S.me);
 
 // 重複の判定：姓名がどちらも入っていて同じ人、または同じSNSアカウントの人
-function dupKeys(c){ const k=[]; if(c.lastName && c.firstName){ const n=nameKey(c); if(n) k.push("n:"+n); } const h=normHandle(c.accountName); if(h) k.push("h:"+h); return k; }
+function dupKeys(c){ const k=[]; if(c.lastName && c.firstName){ const n=nameKey(c); if(n) k.push("n:"+n); } const h=normHandle(snsHandle(c)); if(h) k.push("h:"+h); return k; }
 let dupCache={src:null,info:null};
 function dupInfo(list){
   if(dupCache.src===list) return dupCache.info;
@@ -420,12 +445,12 @@ function findConflicts(draft, exceptId){
 const ownerOf = c => memberName(c.ownerUid) || c.member || "未割当";
 function ownersLabel(list){ return [...new Set(list.map(c=>c.ownerUid===S.me?"自分":ownerOf(c)))].join("・"); }
 function conflictDetail(hit){
-  return hit.slice(0,5).map(h=>`<span class="dup-who"><b>${esc(ownerOf(h))}</b>${h.ownerUid===S.me?"（自分）":""}：${esc(nameOf(h)||"（名前未入力）")}${h.accountName?" "+esc(h.accountName):""}${[h.university,h.gradYear].filter(Boolean).length?"・"+esc([h.university,h.gradYear].filter(Boolean).join("・")):""}・${esc(progressOf(h))}</span>`).join("")+(hit.length>5?`<span class="dup-who">ほか${hit.length-5}件</span>`:"");
+  return hit.slice(0,5).map(h=>`<span class="dup-who"><b>${esc(ownerOf(h))}</b>${h.ownerUid===S.me?"（自分）":""}：${esc(nameOf(h)||"（名前未入力）")}${snsHandle(h)?" @"+esc(snsHandle(h)):""}${[h.university,h.gradYear].filter(Boolean).length?"・"+esc([h.university,h.gradYear].filter(Boolean).join("・")):""}・${esc(progressOf(h))}</span>`).join("")+(hit.length>5?`<span class="dup-who">ほか${hit.length-5}件</span>`:"");
 }
 
 function applySort(list, sort){
   const s=sort||{}; const key=s.key||"registered"; const dir=s.key?s.dir:"asc"; const m=dir==="desc"?-1:1;
-  const val = c => key==="name" ? (fullFuri(c)||fullName(c)||c.accountName||"") : key==="status" ? PROGRESS_OPTIONS.indexOf(progressOf(c)) : key==="registered" ? (c.createdAt||"") : (c[key]||"");
+  const val = c => key==="name" ? (fullFuri(c)||nameOf(c)) : key==="status" ? PROGRESS_OPTIONS.indexOf(progressOf(c)) : key==="registered" ? (c.createdAt||"") : (c[key]||"");
   return list.slice().sort((a,b)=>{ const x=val(a), y=val(b);
     if(key!=="registered" && key!=="status"){ if(!x && y) return 1; if(x && !y) return -1; }
     return (typeof x==="number" ? x-y : String(x).localeCompare(String(y),"ja"))*m; });
@@ -444,11 +469,11 @@ const pill = st => st ? `<span class="pill s-${esc(st)}">${esc(st)}</span>` : `<
 // IAA用：名前・ふりがなを横1行、大学などをその下に1行（はみ出す分は「…」）
 function profileLine(c){
   const meta=[c.university,c.gradYear,c.club].filter(Boolean).join("・");
-  return `<div class="pline"><div class="pl1"><span class="pn">${esc(fullName(c)||c.accountName||"（名前未入力）")}</span>${fullFuri(c)?`<span class="pf">${esc(fullFuri(c))}</span>`:""}</div>${meta?`<div class="pm" title="${esc(meta)}">${esc(meta)}</div>`:""}</div>`;
+  return `<div class="pline"><div class="pl1"><span class="pn" data-open-student="${c.id}" title="学生情報・ログを開く">${esc(nameOf(c)||"（名前未入力）")}</span>${fullFuri(c)?`<span class="pf">${esc(fullFuri(c))}</span>`:""}</div>${meta?`<div class="pm" title="${esc(meta)}">${esc(meta)}</div>`:""}</div>`;
 }
 function progressLine(c, st){ return `<div class="prog">${pill(st)}<span class="pd">${md(latestActionDate(c))||"—"}</span></div>`; }
 function profileCell(c){
-  return `<div class="profile"><div class="n">${esc(fullName(c)||c.accountName||"（名前未入力）")}</div><div class="f">${esc(fullFuri(c))}</div><div class="m">${esc([c.university,c.gradYear,c.club].filter(Boolean).join("・"))}</div></div>`;
+  return `<div class="profile"><div class="n">${esc(nameOf(c)||"（名前未入力）")}</div><div class="f">${esc(fullFuri(c))}</div><div class="m">${esc([c.university,c.gradYear,c.club].filter(Boolean).join("・"))}</div></div>`;
 }
 
 /* ================== データ保存 ================== */
@@ -521,7 +546,7 @@ async function saveField(id, field, value){
   const patch=fieldPatch(cur, field, value);
   if(!Object.keys(patch).length) return;
   let warn="";
-  if(field==="name" || field==="accountName"){
+  if(field==="name" || field==="accountName" || field==="instagram"){
     const after={...cur,...patch};
     const hit=findConflicts(after, id).filter(h=>!findConflicts(cur,id).includes(h));
     if(hit.length) warn=`${ownersLabel(hit)}さんの登録と重複しています（保存しました）`;
@@ -717,7 +742,7 @@ function renderLead(){
       <div data-dupcell="${c.id}">${dupBadge(info,c.id)}</div>
       <label class="cf"><span>氏名（姓と名はスペースで区切る）</span>${cell(c.id,"name",fullName(c),"text","")}</label>
       <div class="lcard-grid">
-        <label class="cf"><span>ふりがな</span>${cell(c.id,"furigana",fullFuri(c))}</label><label class="cf"><span>アカウント名</span>${cell(c.id,"accountName",c.accountName)}</label>
+        <label class="cf"><span>ふりがな</span>${cell(c.id,"furigana",fullFuri(c))}</label>
         <label class="cf"><span>大学</span>${cell(c.id,"university",c.university,"text","","uniList")}</label><label class="cf"><span>学年</span>${cell(c.id,"gradYear",c.gradYear,"text","","gyList")}</label>
         <label class="cf"><span>部活</span>${cell(c.id,"club",c.club,"text","","clubList")}</label><label class="cf"><span>ルート</span>${cell(c.id,"route",c.route,"text","","routeList")}</label>
         <label class="cf"><span>IAA（面談1回目）</span>${cell(c.id,"interview1",c.interview1,"date")}</label><label class="cf"><span>イベント</span>${cell(c.id,"initialActionDate",c.initialActionDate,"date")}</label>
@@ -729,24 +754,24 @@ function renderLead(){
       : `<div class="dempty">見込み顧客はまだいません。「＋ カードを追加」から登録できます。</div>`);
   } else {
     const rows=view.map((c,i)=>`<tr class="${info[c.id]?"dup-row":""}${isNew(c)?" new-row":""}" data-search="${esc(searchText(c))}"${hidden(c)?' style="display:none"':""}>
-      <td class="num stk0">${isNew(c)?"新":i+1-pinned.length}</td><td class="stk1">${cell(c.id,"name",fullName(c),"text","w-name")}</td><td>${cell(c.id,"furigana",fullFuri(c),"text","w-name")}</td>
+      <td class="num stk0">${isNew(c)?"新":i+1-pinned.length}</td><td class="stk1"><div class="name-cell">${cell(c.id,"name",fullName(c),"text","w-name")}<button class="info-btn" data-open-student="${c.id}" title="学生情報・ログを開く" tabindex="-1">ⓘ</button></div></td><td>${cell(c.id,"furigana",fullFuri(c),"text","w-name")}</td>
       <td>${cell(c.id,"university",c.university,"text","w-uni","uniList")}</td><td>${cell(c.id,"gradYear",c.gradYear,"text","w-s","gyList")}</td>
       <td>${cell(c.id,"club",c.club,"text","w-s","clubList")}</td><td>${cell(c.id,"route",c.route,"text","w-s","routeList")}</td>
-      <td>${cell(c.id,"accountName",c.accountName,"text","w-name")}</td><td>${cell(c.id,"interview1",c.interview1,"date")}</td><td>${cell(c.id,"initialActionDate",c.initialActionDate,"date")}</td>
+      <td>${cell(c.id,"interview1",c.interview1,"date")}</td><td>${cell(c.id,"initialActionDate",c.initialActionDate,"date")}</td>
       <td>${cell(c.id,"memo",c.memo,"text","w-memo")}</td>
       <td>${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
       <td>${schedChip(c)}</td><td data-dupcell="${c.id}">${dupBadge(info,c.id)}</td><td style="text-align:center">${delCell(c)}</td></tr>`).join("");
-    const noHit=(ws.length&&list.length&&!hit)?`<tr class="empty-row"><td colspan="15">検索条件に一致する見込み顧客がいません。</td></tr>`:"";
-    const empty=!list.length ? `<tr class="empty-row"><td colspan="15">見込み顧客はまだいません。「＋ 行を追加」から登録できます。</td></tr>` : "";
-    const addRow=S.canWrite ? `<tr><td colspan="15"><button class="add-row-btn" id="addRowBtn">＋ 行を追加</button></td></tr>` : "";
-    main=`<div class="scrollx lead-table"><table class="t iaa-t"><tr>${["No","氏名","ふりがな","大学","学年","部活","ルート","アカウント名","IAA","イベント","メモ","Instagram","日程","重複","削除"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${addRow}${rows}${moreRow("lead",view.length,matched.length,15)}${noHit}${empty}</table></div>`;
+    const noHit=(ws.length&&list.length&&!hit)?`<tr class="empty-row"><td colspan="14">検索条件に一致する見込み顧客がいません。</td></tr>`:"";
+    const empty=!list.length ? `<tr class="empty-row"><td colspan="14">見込み顧客はまだいません。「＋ 行を追加」から登録できます。</td></tr>` : "";
+    const addRow=S.canWrite ? `<tr><td colspan="14"><button class="add-row-btn" id="addRowBtn">＋ 行を追加</button></td></tr>` : "";
+    main=`<div class="scrollx lead-table"><table class="t iaa-t"><tr>${["No","氏名","ふりがな","大学","学年","部活","ルート","IAA","イベント","メモ","Instagram","日程","重複","削除"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${addRow}${rows}${moreRow("lead",view.length,matched.length,14)}${noHit}${empty}</table></div>`;
   }
   return datalist("uniList",uniNames())+datalist("gyList",M().gradYears)+datalist("clubList",M().clubs)+datalist("routeList",M().routes)+
     `<div class="toolbar"><input id="leadSearch" class="search" value="${esc(S.leadQuery)}" placeholder="フリーワード検索（名前・大学・部活・ルート・メモなど）"/><span class="count" id="leadCount">${ws.length?`${hit}件ヒット / 全${list.length}件`:`全${list.length}件`}</span></div>
     <div class="toolbar">${filters}${anyF?`<button class="btn sm" data-lead-filter-clear>条件をクリア</button>`:""}</div>
     <div class="toolbar"><div class="grow">${sortBar(S.leadSort,[["name","名前"],["university","大学"],["gradYear","年卒"],["club","部活"],["route","ルート"]],"data-lead-sort")}</div>
       <div class="seg"><button data-lead-view="list" class="${S.leadView!=="card"?"active":""}">☰ リスト</button><button data-lead-view="card" class="${S.leadView==="card"?"active":""}">▦ カード</button></div></div>
-    ${dups.length?`<div class="alert-strip">⚠ 他の登録と重複している見込み顧客が${dups.length}件あります：${dups.slice(0,12).map(c=>`<button data-dup-search="${esc(fullName(c)||c.accountName||"")}">${esc(nameOf(c))}</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}件（一覧の「重複」列で確認できます）</span>`:""}</div>`:""}
+    ${dups.length?`<div class="alert-strip">⚠ 他の登録と重複している見込み顧客が${dups.length}件あります：${dups.slice(0,12).map(c=>`<button data-dup-search="${esc(nameOf(c))}">${esc(nameOf(c))}</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}件（一覧の「重複」列で確認できます）</span>`:""}</div>`:""}
     ${main}
 `;
 }
@@ -877,6 +902,53 @@ function renderSched(){
       <button class="btn primary" id="schedAddBtn">追加</button></div>`:""}`;
 }
 
+/* ================== 学生情報（ログ）：名前を押すと開く ==================
+   いつ・どのイベントに参加し、どんな行動をとったか（感想フォームを含む）と、面談〜入会・マガジンなどの記録を時系列で表示 */
+function studentLog(c){
+  const L=[]; const add=(d,label,detail,kind)=>{ if(isDate(d)) L.push({d,label,detail:detail||"",kind:kind||""}); };
+  const cd=String(c.createdAt||"").slice(0,10); add(cd,"見込み登録",[c.route&&"ルート："+c.route].filter(Boolean).join(""),"base");
+  if(c.contactedAt&&c.contactedAt!==cd) add(c.contactedAt,"接触","","base");
+  add(c.initialActionDate,"初回アクション（イベント）","","ev");
+  add(c.schedSince,"日程調整を開始",c.schedNote||"","sched"); add(c.schedDoneAt&&String(c.schedDoneAt).slice(0,10),"日程確定","","sched");
+  [["interview1","面談1回目"],["interview2","面談2回目"],["interview3","面談3回目"],["a2","①A2基準達成"],["dml","②DML動画配布"]].forEach(([f,l])=>add(c[f],l,"","step"));
+  add(c.proposalDate,"④提案",c.proposal?"提案内容："+c.proposal:"","step");
+  add(c.participationDate,"⑤参加（無料体験・モノポリー）","","step");
+  add(c.enrolled,"⑥入会","","good"); add(c.declined,"⑦見送り","","bad");
+  add(c.mzInterviewDate,"マガジン取材",c.mzStatus?"進捗："+c.mzStatus:"","mag"); add(c.mzPostDate,"マガジン投稿",c.mzStatus||"","mag");
+  const evs=eventsOf(c).filter(e=>e.event);
+  evs.forEach(e=>{ const det=[e.action&&"行動："+e.action, e.feedback&&"感想："+e.feedback].filter(Boolean).join("\n");
+    if(isDate(e.date)) L.push({d:e.date,label:`イベント${e.status||"参加"}：${e.event}`,detail:det,kind:"ev",url:e.feedbackUrl});
+    else L.push({d:"",label:`イベント${e.status||"参加"}：${e.event}`,detail:det,kind:"ev",url:e.feedbackUrl}); });
+  return L.sort((a,b)=>(b.d||"0").localeCompare(a.d||"0"));
+}
+function renderStudent(){
+  const c=S.candidates.find(x=>x.id===S.studentId); if(!c) return "";
+  const ed=S.canWrite && (c.ownerUid===S.me || S.isAdmin);
+  const EV=eventNames(); const evs=eventsOf(c);
+  const h=snsHandle(c), insta=linkHref("insta",c.instagram||c.accountName);
+  const evRows=evs.map((e,i)=>{ const opt=`<option value="">イベントを選択</option>`+EV.map(n=>`<option${n===e.event?" selected":""}>${esc(n)}</option>`).join("")+(e.event&&!EV.includes(e.event)?`<option selected>${esc(e.event)}</option>`:"");
+    return ed?`<tr><td><select class="cell" data-sev="${i}" data-sev-f="event">${opt}</select></td><td><input class="cell" type="date" data-sev="${i}" data-sev-f="date" value="${esc(e.date||"")}"/></td>
+      <td><select class="cell" data-sev="${i}" data-sev-f="status">${EV_STATUSES.map(x=>`<option${(e.status||"参加")===x?" selected":""}>${x}</option>`).join("")}</select></td>
+      <td><input class="cell" data-sev="${i}" data-sev-f="action" value="${esc(e.action||"")}" placeholder="例：懇親会に参加・個別相談を希望"/></td>
+      <td><textarea class="cell sev-fb" data-sev="${i}" data-sev-f="feedback" placeholder="感想フォームの回答・本人の感想">${esc(e.feedback||"")}</textarea></td>
+      <td><div style="display:flex;gap:4px;align-items:center"><input class="cell" data-sev="${i}" data-sev-f="feedbackUrl" value="${esc(e.feedbackUrl||"")}" placeholder="感想フォームのURL"/>${linkHref("url",e.feedbackUrl)?`<a class="lk-go" href="${esc(linkHref("url",e.feedbackUrl))}" target="_blank" rel="noopener">↗</a>`:`<span class="lk-go off">↗</span>`}</div></td><td><button class="btn sm" data-sev-rm="${i}" title="この参加を削除">✕</button></td></tr>`
+    :`<tr><td><b>${esc(e.event||"—")}</b></td><td>${esc(slash(e.date)||"—")}</td><td>${esc(e.status||"参加")}</td><td>${esc(e.action||"")}</td><td style="white-space:pre-wrap">${esc(e.feedback||"")}</td><td>${e.feedbackUrl&&linkHref("url",e.feedbackUrl)?`<a class="lk-go" href="${esc(linkHref("url",e.feedbackUrl))}" target="_blank" rel="noopener">↗</a>`:""}</td><td></td></tr>`; }).join("")
+    || `<tr class="empty-row"><td colspan="7">まだイベントの参加記録はありません</td></tr>`;
+  const log=studentLog(c);
+  const logHtml=log.map(x=>`<div class="slog ${x.kind}"><div class="slog-d">${x.d?slash(x.d):"日付なし"}</div><div class="slog-b"><b>${esc(x.label)}</b>${x.detail?`<div class="slog-t">${esc(x.detail)}</div>`:""}${x.url&&linkHref("url",x.url)?`<a class="note" href="${esc(linkHref("url",x.url))}" target="_blank" rel="noopener">感想フォームを開く ↗</a>`:""}</div></div>`).join("") || `<div class="note">まだ記録がありません</div>`;
+  const links=[c.minutes&&linkHref("url",c.minutes)?`<a href="${esc(linkHref("url",c.minutes))}" target="_blank" rel="noopener">議事録 ↗</a>`:"", c.magazineUrl&&linkHref("url",c.magazineUrl)?`<a href="${esc(linkHref("url",c.magazineUrl))}" target="_blank" rel="noopener">マガジン原稿 ↗</a>`:""].filter(Boolean).join("　");
+  return `<div class="backdrop" data-student-bg><div class="modal student-modal">
+    <div class="sm-head"><div><div class="sm-name">${esc(nameOf(c)||"（名前未入力）")} <span class="pf">${esc(fullFuri(c))}</span></div>
+      <div class="note">${esc([c.university,c.gradYear,c.club].filter(Boolean).join("・"))}${c.route?"　ルート："+esc(c.route):""}　担当：${esc(ownerOf(c))}</div>
+      <div style="margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">${pill(computeStatus(c))}${h?(insta?`<a href="${esc(insta)}" target="_blank" rel="noopener">@${esc(h)} ↗</a>`:`<span>@${esc(h)}</span>`):""}${links?`<span>${links}</span>`:""}</div></div>
+      <button class="btn" data-student-close>閉じる</button></div>
+    ${c.memo?`<div class="sm-memo"><b>メモ</b> ${esc(c.memo)}</div>`:""}
+    <h4>イベント参加・行動・感想</h4>
+    <div class="scrollx"><table class="t sm-ev"><tr><th>イベント</th><th>参加日</th><th>状態</th><th>行動</th><th>感想（感想フォームの回答など）</th><th>感想フォーム</th><th></th></tr>${evRows}</table></div>
+    ${ed?`<button class="btn sm" data-sev-add style="margin-top:6px">＋ イベント参加を追加</button>`:""}
+    <h4>ログ（新しい順）</h4><div class="slog-list">${logHtml}</div>
+  </div></div>`;
+}
 /* ================== 画面：IAA ================== */
 const STEP_LIST_FIELDS=["interview1","interview2","interview3","a2","dml","proposal","proposalDate","participationDate","enrolled"];
 function renderMtgList(list){
@@ -933,7 +1005,7 @@ function renderMtg(){
   const list=matched.slice(0,(S.limit&&S.limit.iaa)||PAGE);
   S.iaaMore=moreRow("iaa",list.length,matched.length,16);
   const dinfo=dupInfo(S.candidates); const dups=all.filter(c=>dinfo[c.id]);
-  const dupStrip=dups.length?`<div class="alert-strip">⚠ 他の登録と重複しているIAAの人が${dups.length}人います：${dups.slice(0,12).map(c=>`<button data-iaa-dup="${esc(fullName(c)||c.accountName||"")}">${esc(nameOf(c))}（${esc(ownersLabel(dinfo[c.id].others.filter(o=>o.ownerUid!==S.me))||"自分")}）</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}人</span>`:""}</div>`:"";
+  const dupStrip=dups.length?`<div class="alert-strip">⚠ 他の登録と重複しているIAAの人が${dups.length}人います：${dups.slice(0,12).map(c=>`<button data-iaa-dup="${esc(nameOf(c))}">${esc(nameOf(c))}（${esc(ownersLabel(dinfo[c.id].others.filter(o=>o.ownerUid!==S.me))||"自分")}）</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}人</span>`:""}</div>`:"";
   return datalist("propList",M().proposals)+qBoxR("iaa",matched.length,all.length)+dupStrip+
     `<div class="toolbar"><div class="seg"><button data-iaa-mode="list" class="${S.iaaMode==="list"?"active":""}" title="面談1回目〜⑥入会の列に日付を直接入力">一覧入力</button><button data-iaa-mode="step" class="${S.iaaMode==="step"?"active":""}" title="次のステップに日付を打って確定すると次へ進む">ステップ入力</button></div>
     <div class="grow"></div>${sortBar(S.iaaSort,[["name","名前"],["interview1","面談日"],["gradYear","年卒"],["status","ステータス"]],"data-iaa-sort")}</div>`+
@@ -942,23 +1014,28 @@ function renderMtg(){
 
 /* ================== 画面：イベント ================== */
 function renderEvent(){
-  const EV=M().events;
+  const EV=eventNames();
   const people=applySort(mine().filter(isEventC), S.iaaSort), filter=S.eventFilter;
-  const rd=[]; people.forEach(c=>{ const e=eventEntriesOf(c), l=e.length?e:[""]; l.forEach((n,i)=>{ if(filter&&n!==filter) return; rd.push({c,n,i,count:l.length}); }); });
+  const rd=[]; people.forEach(c=>{ const e=eventsOf(c), l=e.length?e:[{event:"",date:"",status:"参加"}]; l.forEach((ev,i)=>{ if(filter&&ev.event!==filter) return; rd.push({c,ev,n:ev.event,i,count:e.length?l.length:1,empty:!e.length}); }); });
   const t=v=>`<td>${v?esc(v):'<span style="color:var(--sub)">—</span>'}</td>`;
+  const dis=S.canWrite?"":"disabled";
   const sel=(c,i,v)=>{ let o=`<option value="">イベントを選択</option>`+EV.map(e=>`<option value="${esc(e)}"${e===v?" selected":""}>${esc(e)}</option>`).join(""); if(v&&!EV.includes(v)) o+=`<option value="${esc(v)}" selected>${esc(v)}</option>`;
-    return `<select class="cell" data-ev="${c.id}" data-ev-i="${i}" ${S.canWrite?"":"disabled"}>${o}</select>`; };
-  const rows=rd.map((r,i)=>{ const c=r.c; return `<tr class="${r.i?"event-more":""}"${qAttr("event",c,r.n)}><td class="num">${i+1}</td>${t(fullName(c))}${t(fullFuri(c))}${t(c.university)}${t(c.gradYear)}${t(c.club)}${t(c.route)}${t(c.accountName)}${t(slash(c.initialActionDate))}
-    <td style="min-width:200px">${sel(c,r.i,r.n)}</td><td style="white-space:nowrap">${S.canWrite?(r.i===r.count-1?`<button class="btn sm" data-ev-add="${c.id}">＋ 参加を追加</button> `:"")+((r.n||r.count>1)?`<button class="btn sm" data-ev-rm="${c.id}" data-ev-i="${r.i}" title="この参加を削除">✕</button>`:""):""}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="11">${filter?"このイベントの参加者はまだいません。":"イベント参加者はまだいません。見込み顧客の「イベント」列に日付を入れると、ここに表示されます。"}</td></tr>`;
+    return `<select class="cell" data-ev="${c.id}" data-ev-i="${i}" data-ev-f="event" ${dis}>${o}</select>`; };
+  const rows=rd.map((r,i)=>{ const c=r.c, ev=r.ev; return `<tr class="${r.i?"event-more":""}"${qAttr("event",c,r.n)}><td class="num">${i+1}</td><td><span class="pn" data-open-student="${c.id}" title="学生情報・ログを開く" style="font-weight:700">${esc(fullName(c)||nameOf(c)||"—")}</span></td>${t(fullFuri(c))}${t(c.university)}${t(c.gradYear)}${t(c.club)}${t(c.route)}${t(snsHandle(c)?"@"+snsHandle(c):"")}${t(slash(c.initialActionDate))}
+    <td style="min-width:200px">${sel(c,r.i,r.n)}</td>
+    <td>${r.empty?"":`<input class="cell" type="date" data-ev="${c.id}" data-ev-i="${r.i}" data-ev-f="date" value="${esc(ev.date||"")}" ${dis}/>`}</td>
+    <td>${r.empty?"":`<select class="cell" data-ev="${c.id}" data-ev-i="${r.i}" data-ev-f="status" ${dis}>${EV_STATUSES.map(x=>`<option${(ev.status||"参加")===x?" selected":""}>${x}</option>`).join("")}</select>`}</td>
+    <td style="white-space:nowrap">${S.canWrite?(r.i===r.count-1?`<button class="btn sm" data-ev-add="${c.id}">＋ 参加を追加</button> `:"")+((!r.empty)?`<button class="btn sm" data-ev-rm="${c.id}" data-ev-i="${r.i}" title="この参加を削除">✕</button>`:""):""}</td></tr>`; }).join("")
+    || `<tr class="empty-row"><td colspan="13">${filter?"このイベントの参加者はまだいません。":"イベント参加者はまだいません。見込み顧客の「イベント」列に日付を入れると、ここに表示されます。"}</td></tr>`;
   const total=rd.filter(r=>r.n).length;
   const mineNamed=mine().filter(c=>fullName(c)).sort((a,b)=>(fullFuri(a)||fullName(a)).localeCompare(fullFuri(b)||fullName(b),"ja"));
   return (S.canWrite?`<div class="addform"><b>参加を登録</b><select id="evPerson"><option value="">名前を選択</option>${mineNamed.map(c=>`<option value="${c.id}">${esc(fullName(c))}（${esc([c.university,c.gradYear].filter(Boolean).join("・"))}）</option>`).join("")}</select>
     <select id="evName"><option value="">イベントを選択</option>${EV.map(e=>`<option value="${esc(e)}"${e===filter?" selected":""}>${esc(e)}</option>`).join("")}</select><button class="btn primary" id="evAddBtn">追加</button>
-    ${EV.length?"":`<span class="note">イベントは「管理」タブのマスタで登録できます</span>`}</div>`:"")+
+    ${EV.length?"":`<span class="note">イベントは「管理」タブの「イベント」で登録できます</span>`}</div>`:"")+
     qBox("event",rd.length,"検索（名前・大学・イベント名など）")+`<div class="toolbar"><label class="filter">イベント<select id="evFilter"><option value="">すべてのイベント</option>${EV.map(e=>`<option value="${esc(e)}"${e===filter?" selected":""}>${esc(e)}</option>`).join("")}</select></label><span class="count">参加 ${total}件 / ${people.length}人</span>
     <div class="grow"></div>${sortBar(S.iaaSort,[["name","名前"],["initialActionDate","初回アクション日"],["gradYear","年卒"]],"data-iaa-sort")}</div>
-    <div class="scrollx"><table class="t"><tr>${["No","名前","ふりがな","大学","学年","部活","ルート","アカウント名","初回アクション日","イベント",""].map(h=>`<th>${h}</th>`).join("")}</tr>${rows}${qNoHit("event",11)}</table></div>`;
+    <div class="scrollx"><table class="t"><tr>${["No","名前","ふりがな","大学","学年","部活","ルート","Instagram","初回アクション日","イベント","参加日","状態",""].map(h=>`<th>${h}</th>`).join("")}</tr>${rows}${qNoHit("event",13)}</table></div>
+    <p class="note" style="margin-top:6px">名前を押すと、その学生のイベント参加・行動・感想を含むログが開きます。参加日はイベントの日付が自動で入ります（変更もできます）。</p>`;
 }
 function evEntries(id){ const c=S.candidates.find(x=>x.id===id); return c?eventEntriesOf(c).slice():null; }
 
@@ -984,7 +1061,7 @@ const isMag = c => (/マガジン/.test(c.route||"") && (isDate(c.interview1) ||
 const magStatus = c => MAG_STATUSES.includes(c.mzStatus) ? c.mzStatus : "未着手";
 const magPill = st => `<span class="pill m-${esc(st)}">${esc(st)}</span>`;
 // ユーザーネームの表示用：URLや@つきで入っていても「@ハンドル」にそろえる
-const magHandle = c => { let v=String(c.accountName||c.instagram||"").trim(); if(!v) return ""; const m=v.match(/instagram\.com\/([^/?#\s]+)/i); if(m) v=m[1]; else if(/^https?:/i.test(v)) return v; v=v.split(/[,、\s]+/)[0].replace(/^[@＠]/,""); return v?"@"+v:""; };
+const magHandle = c => { let v=String(c.instagram||c.accountName||"").trim(); if(!v) return ""; const m=v.match(/instagram\.com\/([^/?#\s]+)/i); if(m) v=m[1]; else if(/^https?:/i.test(v)) return v; v=v.split(/[,、\s]+/)[0].replace(/^[@＠]/,""); return v?"@"+v:""; };
 // インタビュー完了（取材日）からの経過日数。投稿完了は「取材→投稿」の日数、取材日が先なら「あとN日」
 const MAG_WARN=7, MAG_ALERT=14;
 function magElapsed(c){
@@ -1010,7 +1087,7 @@ const magOpenDays = c => { const e=magElapsed(c); return e&&e.kind==="open"?e.d:
 const magMonth = c => isDate(c.mzPostDate) ? c.mzPostDate.slice(0,7) : "";
 function renderMag(all){
   const key=all?"magall":"mag";
-  const base=(all?S.candidates:mine()).filter(c=>isMag(c) && (nameOf(c)||c.accountName));
+  const base=(all?S.candidates:mine()).filter(c=>isMag(c) && nameOf(c));
   const f=S.magF=S.magF||{}; const ff=f[key]=f[key]||{};
   const fm=all?(ff.member||""):"";
   const pool=fm?base.filter(c=>c.ownerUid===fm):base;
@@ -1166,7 +1243,10 @@ const KPIS=[
   {k:"apo",  l:"新規アポ数",  d:(c,p,t)=>inPeriod(c.interview1,p)?[["面談1回目",c.interview1]]:[]},
   {k:"done", l:"アポ実施数",  d:(c,p,t)=>[["interview1","面談1回目"],["interview2","面談2回目"],["interview3","面談3回目"]].filter(([x])=>inPeriod(c[x],p)&&c[x]<=t).map(([x,l])=>[l,c[x]])},
   {k:"a2",   l:"A2基準",      d:(c,p,t)=>inPeriod(c.a2,p)?[["①A2基準達成",c.a2]]:[]},
-  {k:"touch",l:"有効接点数",  sub:"提案イベント＆DML配布", d:(c,p,t)=>{ const r=[]; if(inPeriod(c.dml,p)) r.push(["②DML動画配布",c.dml]); if(/イベント/.test(c.proposal||"")&&inPeriod(c.proposalDate,p)) r.push(["④提案日（イベント）",c.proposalDate]); return r.length?[r[0],...r.slice(1)]:[]; }, one:true},
+  {k:"touch",l:"有効接点数",  sub:"イベント参加＆DML配布", d:(c,p,t)=>{ const r=[]; if(inPeriod(c.dml,p)) r.push(["②DML動画配布",c.dml]);
+      eventsOf(c).filter(e=>e.status==="参加"&&e.event&&inPeriod(e.date,p)&&e.date<=t).forEach(e=>r.push(["イベント参加："+e.event,e.date]));
+      if(/イベント/.test(c.proposal||"")&&inPeriod(c.proposalDate,p)&&!r.some(x=>x[0].startsWith("イベント参加"))) r.push(["④提案日（イベント）",c.proposalDate]);
+      return r; }},
   {k:"trial",l:"無料体験数",  sub:"モノポリー参加", d:(c,p,t)=>inPeriod(c.participationDate,p)?[["⑤参加日",c.participationDate]]:[]},
   {k:"enr",  l:"入会数",      d:(c,p,t)=>inPeriod(c.enrolled,p)?[["⑥入会",c.enrolled]]:[]},
 ];
@@ -1219,7 +1299,7 @@ function renderKpi(forWho, p, today){
     <div class="kpi-cards">${cards}</div>${renderKpiDrill(allC,today)}
     <div class="kpi-tables"><div><div class="dsub first" style="display:flex;gap:6px;align-items:center">担当者別<button class="chip${mode==="period"?" active":""}" data-kpi-mode="period">${p.ym?periodLabel(p):"全期間"}</button><button class="chip${mode==="total"?" active":""}" data-kpi-mode="total">通算</button><span class="note">行を押すとその人の数字に切り替わります</span></div><div class="scrollx">${memTable}</div></div>
     <div><div class="dsub first">月別の推移（${esc(whoLabel)}）</div><div class="scrollx">${monTable}</div></div></div>
-    <p class="note" style="margin:8px 0 0">新規アポ数＝面談1回目の日付がその期間の人数（予定を含む）／アポ実施数＝面談1〜3回目のうち実施済みの回数／A2基準＝①A2基準達成の人数／有効接点数＝②DML動画配布、または③提案が「イベント」で④提案日が入った人数／無料体験数＝⑤参加日（モノポリー参加）の人数／入会数＝⑥入会の人数</p></section>`;
+    <p class="note" style="margin:8px 0 0">新規アポ数＝面談1回目の日付がその期間の人数（予定を含む）／アポ実施数＝面談1〜3回目のうち実施済みの回数／A2基準＝①A2基準達成の人数／有効接点数＝②DML動画配布、またはイベントに参加した（参加ログの日付が入った）人数。③提案が「イベント」で④提案日が入った人も含む／無料体験数＝⑤参加日（モノポリー参加）の人数／入会数＝⑥入会の人数</p></section>`;
 }
 function renderDash(forWho, label){
   const now=new Date(), today=ymd(now), p=S.dashPeriod;
@@ -1310,10 +1390,11 @@ function renderDash(forWho, label){
 /* ================== 画面：管理 ================== */
 function renderAdmin(){
   const sec=S.adminSection;
-  const subs=[["dash","全体ダッシュボード"],["members","メンバー"],["masters","マスタ"],["alert","アラート日数"],["invite","招待・アカウント"],["orig","元アプリ連携"],["import","データ移行"]];
+  const subs=[["dash","全体ダッシュボード"],["members","メンバー"],["events","イベント"],["masters","マスタ"],["alert","アラート日数"],["invite","招待・アカウント"],["orig","元アプリ連携"],["import","データ移行"]];
   let body="";
   if(sec==="import") body=renderImport();
   else if(sec==="orig") body=renderOrigSync();
+  else if(sec==="events") body=renderEventAdmin();
   else if(sec==="invite") body=renderInvites();
   else if(sec==="dash"){ const who=S.adminDashWho;
     body=`<div class="toolbar"><label class="filter">担当者<select id="adminDashWho"><option value="">全員</option>${(S.members||[]).map(m=>`<option value="${esc(m.id)}"${who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label></div>`+renderDash(who||null, who?memberName(who)+"さんの数字":"全員の数字"); }
@@ -1327,7 +1408,7 @@ function renderAdmin(){
   else if(sec==="masters"){
     const m=M(), ta=(k,l,v,hint)=>`<section class="dcard"><h3>${l}</h3><textarea class="inp" data-master="${k}">${esc(v)}</textarea><p class="note">${hint||"1行に1つずつ入力します。"}</p></section>`;
     body=`<div class="admin-grid">${ta("universities","大学",m.universities.map(u=>u.name+(u.region&&u.region!=="未設定"?","+u.region:"")).join("\n"),`1行に「大学名,地域」の形で入力します（地域：${REGION_OPTIONS.join("・")}）。`)}
-      ${ta("events","イベント",m.events.join("\n"))}${ta("clubs","部活",m.clubs.join("\n"))}${ta("routes","ルート",m.routes.join("\n"))}${ta("gradYears","学年（年卒）",m.gradYears.join("\n"))}${ta("proposals","③提案の選択肢",m.proposals.join("\n"))}</div>
+      ${ta("clubs","部活",m.clubs.join("\n"))}${ta("routes","ルート",m.routes.join("\n"))}${ta("gradYears","学年（年卒）",m.gradYears.join("\n"))}${ta("proposals","③提案の選択肢",m.proposals.join("\n"))}</div>
       <div style="margin-top:12px"><button class="btn primary" id="saveMasters">マスタを保存</button> <span class="note">一覧にない値も各画面で自由に入力できます。</span></div>`;
   }
   else if(sec==="alert"){
@@ -1351,6 +1432,40 @@ function renderOrigSync(){
     </div>
     <div style="margin-top:12px"><button class="btn primary" id="origSyncBtn"${o.running?" disabled":""}>${o.running?"反映中…":"元アプリへ一括反映"}</button></div>
     <p class="note">通信が切れていたときなどの取りこぼしを、まとめて元アプリへ反映します（管理者が開いたとき、1日1回は自動で実行）。元アプリ側で後から直された人は上書きしません。元アプリの担当者リストにいない担当者は、元アプリにも追加します。</p></section>`;
+}
+/* ================== 管理：イベント（追加・名前や日付の変更・非表示） ==================
+   名前を変えると、そのイベントに参加登録している学生のデータも新しい名前に書き換える */
+function renderEventAdmin(){
+  if(!S.evDraft) S.evDraft=eventDefs().map(e=>({...e,orig:e.name}));
+  const cnt=n=>S.candidates.filter(c=>eventsOf(c).some(e=>e.event===n)).length;
+  const rows=S.evDraft.map((e,i)=>`<tr><td><input class="inp" data-evd="${i}" data-evd-f="name" value="${esc(e.name)}" placeholder="例：VS2026 12月19日＠大阪" style="min-width:260px"/></td>
+    <td><input class="inp" type="date" data-evd="${i}" data-evd-f="date" value="${esc(e.date||"")}"/></td>
+    <td><input class="inp" data-evd="${i}" data-evd-f="place" value="${esc(e.place||"")}" placeholder="会場など（任意）"/></td>
+    <td style="text-align:center"><input type="checkbox" data-evd="${i}" data-evd-f="active"${e.active!==false?" checked":""}/></td>
+    <td class="num">${e.orig?cnt(e.orig):0}人</td>
+    <td>${e.orig&&e.orig!==e.name?`<span class="badge" style="background:#fff7e6;color:#9a3412">名前変更：${esc(e.orig)} →</span>`:""}${!e.orig?`<button class="btn sm" data-evd-del="${i}">✕</button>`:""}</td></tr>`).join("");
+  return `<section class="dcard" style="max-width:1000px"><h3>イベント</h3>
+    <p class="note">ここで登録したイベントが、イベント画面・学生情報の「イベント参加」で選べます。日付は参加日として自動で入ります。<br>名前を変えて保存すると、そのイベントに参加登録している学生のデータも新しい名前に変わります。終わったイベントを選択肢から外すときは「選択肢に表示」を外してください（参加の記録は残ります）。</p>
+    <div class="scrollx"><table class="t"><tr><th>イベント名</th><th>日付</th><th>会場など</th><th>選択肢に表示</th><th>参加登録</th><th></th></tr>${rows}</table></div>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="evdAdd">＋ イベントを追加</button><button class="btn primary" id="evdSave"${S.evSaving?" disabled":""}>${S.evSaving?"保存中…":"イベントを保存"}</button><button class="btn" id="evdReset">元に戻す</button></div></section>`;
+}
+async function saveEventAdmin(){
+  if(!S.isAdmin || S.evSaving) return;
+  const d=(S.evDraft||[]).map(e=>({...e,name:String(e.name||"").trim()})).filter(e=>e.name);
+  const names=d.map(e=>e.name); if(new Set(names).size!==names.length){ toast("同じ名前のイベントが2つあります"); return; }
+  S.evSaving=true; render(true);
+  try{
+    const renames=d.filter(e=>e.orig&&e.orig!==e.name).map(e=>[e.orig,e.name]);
+    let changed=0;
+    for(const [from,to] of renames){
+      const hit=S.candidates.filter(c=>eventsOf(c).some(e=>e.event===from));
+      for(const c of hit){ const l=eventsOf(c).map(e=>e.event===from?{...e,event:to}:e); await S.db.doc("candidates/"+c.id).update({eventLog:l,eventEntries:l.map(e=>e.event).filter(Boolean),updatedBy:S.me}); changed++; }
+    }
+    const defs=d.map((e,i)=>({id:e.id||("ev"+Date.now().toString(36)+i),name:e.name,date:e.date||"",place:e.place||"",active:e.active!==false}));
+    await saveMasters({eventDefs:defs, events:defs.filter(e=>e.active).map(e=>e.name)});
+    S.evDraft=null; toast(`イベントを保存しました${changed?`（参加データ ${changed}人分の名前を変更）`:""}`);
+  }catch(e){ writeFailed(e); }
+  S.evSaving=false; render(true);
 }
 async function saveMasters(patch){
   if(!S.isAdmin) return;
@@ -1445,7 +1560,7 @@ function renderBody(){
 }
 function captureFocus(){
   const a=document.activeElement; if(!a || a===document.body || !document.getElementById("app").contains(a)) return null;
-  const attrs=["data-id","data-field","data-draft","id","data-na-input","data-ov-q","data-mem-name","data-master","data-alert","data-qbox","data-qboxr"];
+  const attrs=["data-id","data-field","data-draft","id","data-na-input","data-ov-q","data-mem-name","data-master","data-alert","data-qbox","data-qboxr","data-sev","data-sev-f","data-evd","data-evd-f"];
   const sel=attrs.filter(k=>a.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(a.getAttribute(k))}"]`).join("");
   if(!sel) return null;
   let s=null,e=null; try{ s=a.selectionStart; e=a.selectionEnd; }catch(x){}
@@ -1468,7 +1583,7 @@ function render(force){
 
     (S.stale?`<div class="banner">データの最新状態を確認できていません。通信状態をご確認ください。</div>`:"")+
 
-    renderBody()+`</div><div class="watermark">Arxcs</div>`;
+    renderBody()+`</div><div class="watermark">Arxcs</div>`+(S.studentId?renderStudent():"");
   bindApp();
   if(S.lastTab===S.tab){ app.querySelectorAll(".scrollx").forEach((el,i)=>{ if(scrolls[i]){ el.scrollLeft=scrolls[i][0]; el.scrollTop=scrolls[i][1]; } }); window.scrollTo(0,wy); }
   else window.scrollTo(0,0);
@@ -1559,10 +1674,10 @@ function bindApp(){
   $$("[data-lead-view]",app).forEach(b=>b.onclick=()=>{ S.leadView=b.dataset.leadView; if(S.draftMode==="row"){ S.draft=null; S.draftMode=null; } render(true); });
   $$("[data-dup-search]",app).forEach(b=>b.onclick=()=>{ S.leadQuery=b.dataset.dupSearch; render(true); });
   const ar=document.getElementById("addRowBtn"); if(ar) ar.onclick=addBlankLead;
-  // 氏名・アカウント名を打っている途中から、他の人の登録と重複していないかを、その行の「重複」欄に表示する
-  $$('input[data-field="name"][data-id],input[data-field="accountName"][data-id]',app).forEach(el=>el.addEventListener("input",()=>{
+  // 氏名・Instagramを打っている途中から、他の人の登録と重複していないかを、その行の「重複」欄に表示する
+  $$('input[data-field="name"][data-id],input[data-field="instagram"][data-id]',app).forEach(el=>el.addEventListener("input",()=>{
     const id=el.dataset.id, c=S.candidates.find(x=>x.id===id); if(!c) return;
-    const probe={...c}; if(el.dataset.field==="name"){ [probe.lastName,probe.firstName]=splitName(el.value); } else probe.accountName=el.value;
+    const probe={...c}; if(el.dataset.field==="name"){ [probe.lastName,probe.firstName]=splitName(el.value); } else { probe.instagram=el.value; probe.accountName=""; }
     const hit=findConflicts(probe,id); const box=app.querySelector(`[data-dupcell="${id}"]`); if(!box) return;
     box.innerHTML=hit.length?`<span class="badge dup" title="${esc(hit.map(h=>ownerOf(h)+"："+nameOf(h)+(h.university?"・"+h.university:"")).join("\n"))}">⚠ ${esc(ownersLabel(hit))}さんと重複</span>`:"";
   }));
@@ -1592,12 +1707,14 @@ function bindApp(){
   $$("[data-na-back]",app).forEach(b=>b.onclick=()=>{ const id=b.dataset.naBack, c=S.candidates.find(x=>x.id===id); if(!c) return; const l=lastConfirmed(c); if(!l) return; delete S.naStep[id]; delete S.naDraft[id]; saveField(id,l,""); });
 
   // イベント
-  $$("[data-ev]",app).forEach(s=>s.onchange=()=>{ const l=evEntries(s.dataset.ev); if(!l) return; const i=Number(s.dataset.evI); if(i>=l.length) l.push(s.value); else l[i]=s.value; saveField(s.dataset.ev,"eventEntries",l); });
-  $$("[data-ev-add]",app).forEach(b=>b.onclick=()=>{ const l=evEntries(b.dataset.evAdd); if(!l) return; if(!l.length) l.push(""); l.push(""); saveField(b.dataset.evAdd,"eventEntries",l); });
-  $$("[data-ev-rm]",app).forEach(b=>b.onclick=()=>{ const l=evEntries(b.dataset.evRm); if(!l) return; l.splice(Number(b.dataset.evI),1); saveField(b.dataset.evRm,"eventEntries",l); });
+  $$("[data-ev]",app).forEach(el=>el.onchange=()=>{ const c=S.candidates.find(x=>x.id===el.dataset.ev); if(!c) return; const l=eventsOf(c); const i=Number(el.dataset.evI), f=el.dataset.evF||"event";
+    if(i>=l.length) l.push({event:"",date:"",status:"参加"}); l[i][f]=el.value; if(f==="event"){ const d=eventDefByName(el.value); if(d&&d.date) l[i].date=d.date; } saveEvents(c.id,l); });
+  $$("[data-ev-add]",app).forEach(b=>b.onclick=()=>{ const c=S.candidates.find(x=>x.id===b.dataset.evAdd); if(!c) return; const l=eventsOf(c); l.push({event:"",date:"",status:"参加"}); saveEvents(c.id,l); });
+  $$("[data-ev-rm]",app).forEach(b=>b.onclick=()=>{ const c=S.candidates.find(x=>x.id===b.dataset.evRm); if(!c) return; const l=eventsOf(c); l.splice(Number(b.dataset.evI),1); saveEvents(c.id,l); });
   const eab=document.getElementById("evAddBtn"); if(eab) eab.onclick=()=>{ const p=document.getElementById("evPerson"), n=document.getElementById("evName"); if(!p.value){ p.focus(); return; } if(!n.value){ n.focus(); return; }
-    const l=(evEntries(p.value)||[]).filter(Boolean); if(l.includes(n.value)){ toast("すでに登録済みです"); return; } l.push(n.value);
-    const c=S.candidates.find(x=>x.id===p.value); if(c && !c.initialActionDate) saveField(p.value,"initialActionDate",todayStr()).then(()=>saveField(p.value,"eventEntries",l)); else saveField(p.value,"eventEntries",l); };
+    const c=S.candidates.find(x=>x.id===p.value); if(!c) return; const l=eventsOf(c).filter(e=>e.event); if(l.some(e=>e.event===n.value)){ toast("すでに登録済みです"); return; }
+    const d=eventDefByName(n.value); l.push({event:n.value,date:(d&&d.date)||"",status:"参加"});
+    if(!c.initialActionDate) saveField(c.id,"initialActionDate",(d&&d.date&&d.date<=todayStr())?d.date:todayStr()).then(()=>saveEvents(c.id,l)); else saveEvents(c.id,l); };
   const evf=document.getElementById("evFilter"); if(evf) evf.onchange=()=>{ S.eventFilter=evf.value; render(true); };
 
   // 日程調整
@@ -1631,9 +1748,21 @@ function bindApp(){
   $$("[data-ov-more]",app).forEach(b=>b.onclick=()=>{ S.ovLimit+=200; render(true); });
   $$("[data-goto]",app).forEach(el=>{ const go=()=>{ const c=S.candidates.find(x=>x.id===el.dataset.goto); if(!c) return;
       if(el.dataset.gotoTab==="sched"){ S.tab="sched"; S.focusRow=c.id; }
-      else if(computeStage(c)==="lead"||el.dataset.gotoTab==="lead"||!isIaa(c)){ S.tab="lead"; S.leadQuery=fullName(c)||c.accountName||""; } else { S.tab="mtg"; S.focusRow=c.id; S.limit={iaa:100000}; S.q.iaa=""; }
+      else if(computeStage(c)==="lead"||el.dataset.gotoTab==="lead"||!isIaa(c)){ S.tab="lead"; S.leadQuery=nameOf(c); } else { S.tab="mtg"; S.focusRow=c.id; S.limit={iaa:100000}; S.q.iaa=""; }
       LS.set("arxcs_tab",S.tab); render(true); };
     el.onclick=go; el.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); go(); } }; });
+
+  // 学生情報（ログ）
+  $$("[data-open-student]",app).forEach(el=>el.addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); S.studentId=el.dataset.openStudent; render(true); }));
+  const sbg=app.querySelector("[data-student-bg]"); if(sbg){ let down=false; sbg.addEventListener("mousedown",e=>{ down=e.target===sbg; }); sbg.addEventListener("click",e=>{ if(down&&e.target===sbg){ S.studentId=null; render(true); } down=false; }); }
+  const scl=app.querySelector("[data-student-close]"); if(scl) scl.onclick=()=>{ S.studentId=null; render(true); };
+  const curStu=()=>S.candidates.find(x=>x.id===S.studentId);
+  $$("[data-sev]",app).forEach(el=>{ const save=()=>{ const c=curStu(); if(!c) return; const l=eventsOf(c); const i=Number(el.dataset.sev), f=el.dataset.sevF; if(!l[i]) return; if(String(l[i][f]||"")===el.value) return; l[i][f]=el.value;
+      if(f==="event"){ const d=eventDefByName(el.value); if(d&&d.date) l[i].date=d.date; } saveEvents(c.id,l); };
+    el.addEventListener("change",save); if(el.tagName==="TEXTAREA") el.addEventListener("blur",save); });
+  const sad=app.querySelector("[data-sev-add]"); if(sad) sad.onclick=()=>{ const c=curStu(); if(!c) return; const l=eventsOf(c); l.push({event:"",date:"",status:"参加",action:"",feedback:"",feedbackUrl:""}); saveEvents(c.id,l); };
+  $$("[data-sev-rm]",app).forEach(b=>b.onclick=()=>{ const c=curStu(); if(!c) return; const l=eventsOf(c); l.splice(Number(b.dataset.sevRm),1); saveEvents(c.id,l); });
+  if(S.studentId && !app.querySelector("[data-student-bg]")) S.studentId=null;
 
   // ダッシュボード
   const kw=document.getElementById("kpiWho"); if(kw) kw.onchange=()=>{ S.kpiWho=kw.value; render(true); };
@@ -1658,9 +1787,15 @@ function bindApp(){
   $$("[data-mem-active]",app).forEach(el=>el.onchange=async()=>{ try{ await enqueue("m/"+el.dataset.memActive,()=>S.db.doc("members/"+el.dataset.memActive).update({active:el.checked})); }catch(e){ writeFailed(e); } });
   const amb=document.getElementById("addMemberBtn"); if(amb) amb.onclick=async()=>{ const i=document.getElementById("newMemberName"), n=i.value.trim(); if(!n){ i.focus(); return; } if(await addMember(n)) toast(`${n} さんを追加しました`); };
   const osb=document.getElementById("origSyncBtn"); if(osb) osb.onclick=()=>syncAllToOrig(true);
+  $$("[data-evd]",app).forEach(el=>{ const f=el.dataset.evdF, i=Number(el.dataset.evd); const up=()=>{ if(!S.evDraft) return; S.evDraft[i][f]=el.type==="checkbox"?el.checked:el.value; if(f==="name"&&!S.evDraft[i].date){ const g=guessEventDate(el.value); if(g){ S.evDraft[i].date=g; const dd=app.querySelector(`[data-evd="${i}"][data-evd-f="date"]`); if(dd) dd.value=g; } } };
+    el.addEventListener(el.type==="checkbox"?"change":"input",up); if(el.type==="checkbox"||f==="date") el.addEventListener("change",()=>render(true)); });
+  $$("[data-evd-del]",app).forEach(b=>b.onclick=()=>{ S.evDraft.splice(Number(b.dataset.evdDel),1); render(true); });
+  const eda=document.getElementById("evdAdd"); if(eda) eda.onclick=()=>{ (S.evDraft=S.evDraft||eventDefs().map(e=>({...e,orig:e.name}))).push({id:"",name:"",date:"",place:"",active:true,orig:""}); render(true); const l=app.querySelectorAll('[data-evd-f="name"]'); if(l.length) l[l.length-1].focus(); };
+  const eds=document.getElementById("evdSave"); if(eds) eds.onclick=saveEventAdmin;
+  const edr=document.getElementById("evdReset"); if(edr) edr.onclick=()=>{ S.evDraft=null; render(true); };
   const smb=document.getElementById("saveMasters"); if(smb) smb.onclick=()=>{ const lines=k=>{ const seen=new Set(); return app.querySelector(`[data-master="${k}"]`).value.split("\n").map(s=>s.trim()).filter(s=>s&&!seen.has(s)&&seen.add(s)); };
     const unis=lines("universities").map(l=>{ const i=l.lastIndexOf(","), j=l.lastIndexOf("，"), k=Math.max(i,j); if(k<0) return {name:l,region:"未設定"}; const r=l.slice(k+1).trim(); return {name:l.slice(0,k).trim(), region:REGION_OPTIONS.includes(r)?r:"未設定"}; });
-    saveMasters({universities:unis, events:lines("events"), clubs:lines("clubs"), routes:lines("routes"), gradYears:lines("gradYears"), proposals:lines("proposals")}); };
+    saveMasters({universities:unis, clubs:lines("clubs"), routes:lines("routes"), gradYears:lines("gradYears"), proposals:lines("proposals")}); };
   $$("[data-mem-email]",app).forEach(el=>el.onchange=async()=>{ const v=el.value.trim().toLowerCase();
     if(v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)){ toast("メールアドレスの形式を確認してください"); return; }
     const dup=(S.members||[]).find(m=>m.id!==el.dataset.memEmail && (m.email||"")===v && v); if(dup){ toast(`${dup.name}さんに同じメールアドレスが登録されています`); return; }
@@ -1724,7 +1859,7 @@ function origDb(){
   })().catch(e=>{ origFsP=null; throw e; });
   return origFsP;
 }
-const isBlankCand = c => !String(c.lastName||"").trim() && !String(c.firstName||"").trim() && !String(c.accountName||"").trim();
+const isBlankCand = c => !String(c.lastName||"").trim() && !String(c.firstName||"").trim() && !String(c.accountName||"").trim() && !String(c.instagram||"").trim();
 const toDateObj = v => v ? (v.toDate ? v.toDate() : (typeof v==="string"||typeof v==="number" ? new Date(v) : (v.seconds!=null ? new Date(v.seconds*1000) : null))) : null;
 // このアプリの見込み顧客 → 元アプリの形
 function toOrigCand(c, F){
@@ -1734,6 +1869,7 @@ function toOrigCand(c, F){
   o.stage=computeStage(c);
   o.ownerUid=ORIG_OWNER_MAP[c.ownerUid]||c.ownerUid||"";
   if(!o.member && c.ownerUid) o.member=memberName(c.ownerUid)||"";
+  if(!o.accountName) o.accountName=snsHandle(c)||"";
   if(F){ const d=toDateObj(c.createdAt); if(d && !isNaN(d)) o.createdAt=F.Timestamp.fromDate(d); }
   return o;
 }
