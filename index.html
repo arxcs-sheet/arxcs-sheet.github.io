@@ -174,6 +174,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .slog-list{border-left:2px solid var(--line);margin-left:6px;padding-left:12px}.slog{display:flex;gap:12px;padding:6px 0;position:relative}.slog::before{content:"";position:absolute;left:-18px;top:11px;width:10px;height:10px;border-radius:50%;background:#cbd5e1}
 .slog.ev::before{background:#f59e0b}.slog.step::before{background:#3b82f6}.slog.good::before{background:#16a34a}.slog.bad::before{background:#9ca3af}.slog.mag::before{background:#a855f7}.slog.sched::before{background:#06b6d4}
 .slog-d{flex:none;width:88px;font-size:12px;color:var(--sub);font-weight:700;padding-top:1px}.slog-b{font-size:13px}.slog-t{white-space:pre-wrap;color:#374151;margin-top:2px}
+.ig-cell .cell{min-width:150px}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -954,13 +955,13 @@ const STEP_LIST_FIELDS=["interview1","interview2","interview3","a2","dml","propo
 function renderMtgList(list){
   const info=dupInfo(S.candidates);
   const rows=list.map((c,i)=>{ const st=computeStatus(c);
-    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c)}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td>
+    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c)}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
       ${STEP_LIST_FIELDS.map(f=>`<td class="step-cell${c[f]?" filled":""}" style="--c:var(--s-${f})">${f==="proposal"?cell(c.id,f,c[f],"text","w-s","propList"):cell(c.id,f,c[f],"date")}</td>`).join("")}
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
       <td class="keep">${cell(c.id,"memo",c.memo,"text","w-memo")}</td><td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="16">面談中の候補者はいません。見込み顧客の「IAA」列に面談1回目の日付を入れると、ここに表示されます。</td></tr>`;
-  const H=["No","名前","進捗",...STEP_LIST_FIELDS.map(f=>STEP_BY[f].label),"⑦見送り","メモ","マガジン原稿","議事録"];
-  return `<div class="scrollx"><table class="t iaa-t"><tr>${H.map((h,i)=>{ const f=STEP_LIST_FIELDS[i-3]; const cls=[i===0?"stk0":"",i===1?"stk1":"",f?"step-th":""].filter(Boolean).join(" "); return `<th${cls?` class="${cls}"`:""}${f?` style="--c:var(--s-${f})"`:""}>${h}</th>`; }).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
+    || `<tr class="empty-row"><td colspan="17">面談中の候補者はいません。見込み顧客の「IAA」列に面談1回目の日付を入れると、ここに表示されます。</td></tr>`;
+  const H=["No","名前","進捗","Instagram",...STEP_LIST_FIELDS.map(f=>STEP_BY[f].label),"⑦見送り","メモ","マガジン原稿","議事録"];
+  return `<div class="scrollx"><table class="t iaa-t"><tr>${H.map((h,i)=>{ const f=STEP_LIST_FIELDS[i-4]; const cls=[i===0?"stk0":"",i===1?"stk1":"",f?"step-th":""].filter(Boolean).join(" "); return `<th${cls?` class="${cls}"`:""}${f?` style="--c:var(--s-${f})"`:""}>${h}</th>`; }).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
 function optionalInterviews(c){ const o=[]; if(c.interview1&&!c.interview2) o.push("interview2"); if(c.interview2&&!c.interview3) o.push("interview3"); return o; }
 function nextMainField(c){ let l=-1; MAIN_FLOW.forEach((f,i)=>{ if(c[f]) l=i; }); return MAIN_FLOW[l+1]||null; }
@@ -992,18 +993,18 @@ function renderHistory(c){
 function renderMtgStep(list){
   const info=dupInfo(S.candidates);
   const rows=list.map((c,i)=>{ const st=computeStatus(c);
-    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c)}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td>
+    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c)}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
     <td style="min-width:420px">${renderNA(c)}<div class="na-history">${renderHistory(c)}</div></td>
     <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
     <td class="keep">${cell(c.id,"memo",c.memo,"text","w-memo")}</td><td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="8">面談中の候補者はいません</td></tr>`;
-  return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","ネクストアクション","⑦見送り","メモ","マガジン原稿","議事録"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
+    || `<tr class="empty-row"><td colspan="9">面談中の候補者はいません</td></tr>`;
+  return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","Instagram","ネクストアクション","⑦見送り","メモ","マガジン原稿","議事録"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
 function renderMtg(){
   const all=applySort(mine().filter(isIaa), S.iaaSort);
   const ws=words(S.q.iaa); const matched=ws.length?all.filter(c=>wordsMatch(ws,qText(c))):all;
   const list=matched.slice(0,(S.limit&&S.limit.iaa)||PAGE);
-  S.iaaMore=moreRow("iaa",list.length,matched.length,16);
+  S.iaaMore=moreRow("iaa",list.length,matched.length,17);
   const dinfo=dupInfo(S.candidates); const dups=all.filter(c=>dinfo[c.id]);
   const dupStrip=dups.length?`<div class="alert-strip">⚠ 他の登録と重複しているIAAの人が${dups.length}人います：${dups.slice(0,12).map(c=>`<button data-iaa-dup="${esc(nameOf(c))}">${esc(nameOf(c))}（${esc(ownersLabel(dinfo[c.id].others.filter(o=>o.ownerUid!==S.me))||"自分")}）</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}人</span>`:""}</div>`:"";
   return datalist("propList",M().proposals)+qBoxR("iaa",matched.length,all.length)+dupStrip+
