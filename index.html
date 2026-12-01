@@ -1136,7 +1136,7 @@ function renderMag(all){
   const done=list.filter(c=>magStatus(c)==="投稿完了").sort((a,b)=>(b.mzPostDate||"").localeCompare(a.mzPostDate||""));
   const skip=list.filter(c=>magStatus(c)==="見送り");
   const canEdit=c=>S.canWrite && (c.ownerUid===S.me || S.isAdmin);
-  const cols=all?12:11;
+  const cols=all?13:12;
   let no=0;
   const row=c=>{ no++; const ed=canEdit(c); const insta=linkHref("insta",c.instagram||c.accountName);
     const tx=v=>esc(v||"")||"—"; const lk=(v,kind)=>{ const h=linkHref(kind,v); return h?`<a class="lk-go" href="${esc(h)}" target="_blank" rel="noopener noreferrer">↗</a>`:`<span class="lk-go off">—</span>`; };
@@ -1151,6 +1151,7 @@ function renderMag(all){
       <td style="white-space:nowrap;text-align:center">${magElapsedCell(c)}</td>
       <td>${ed?linkCell(c.id,"mzCanva",c.mzCanva,"url","Canvaのリンク"):lk(c.mzCanva,"url")}</td>
       <td>${ed?linkCell(c.id,"magazineUrl",c.magazineUrl,"url","原稿・写真のリンク"):lk(c.magazineUrl,"url")}</td>
+      <td>${ed?linkCell(c.id,"minutes",c.minutes,"url","議事録のリンク"):lk(c.minutes,"url")}</td>
       <td>${ed?cell(c.id,"mzNote",c.mzNote,"text","w-memo"):`<span class="note">${esc(c.mzNote||"")}</span>`}</td>
       <td style="white-space:nowrap">${md(c.contactedAt)||""}</td></tr>`; };
   const sec=(label,arr)=>arr.length?`<tr class="mag-sec"><td colspan="${cols}">${label}（${arr.length}人）</td></tr>`+arr.map(row).join(""):"";
@@ -1209,8 +1210,8 @@ function renderMag(all){
       ${(()=>{ const n=byMonth.filter(c=>magOpenDays(c)>=MAG_ALERT).length, w=byMonth.filter(c=>{const d=magOpenDays(c); return d>=MAG_WARN&&d<MAG_ALERT;}).length; return `<span class="mz-el el-bad" style="margin-left:6px">${MAG_ALERT}日以上 ${n}人</span><span class="mz-el el-warn">${MAG_WARN}〜${MAG_ALERT-1}日 ${w}人</span>`; })()}</div>
     ${!all&&S.canWrite?`<div style="margin-bottom:8px"><button class="add-row-btn" id="magAddRow" style="width:auto;padding:8px 16px">＋ 行を追加</button> <span class="note">ルートが「マガジン」の学生として、自分のシートに追加されます（見込み顧客にも入ります）</span></div>`:""}
     ${qBox(key,list.length,"名前・ユーザーネーム・担当者・進捗で検索")}
-    <div class="scrollx"><table class="t iaa-t mag-t"><tr><th class="stk0">No.</th><th class="stk1">名前</th>${all?"<th>担当者</th>":""}<th class="mz-user">ユーザーネーム</th><th>取材日</th><th>投稿日</th><th>進捗</th><th title="インタビュー完了（取材日）から今日まで。投稿完了の人は取材から投稿までの日数">取材からの経過</th><th>Canvaリンク</th><th>インタビュー原稿・写真ドライブ</th><th>備考</th><th>登録日</th></tr>${body}${qNoHit(key,cols)}</table></div>
-    <p class="note" style="margin-top:6px">ルートが「マガジン」で、面談日（面談1回目）が決まった学生が自動で表示されます。「＋ 行を追加」から自由に追加することもできます。名前・ユーザーネームは見込み顧客と同じデータです（どちらで直しても両方に反映）。インタビュー原稿のリンクは、IAAの「マガジン原稿」と同じ欄です。</p>`;
+    <div class="scrollx"><table class="t iaa-t mag-t"><tr><th class="stk0">No.</th><th class="stk1">名前</th>${all?"<th>担当者</th>":""}<th class="mz-user">ユーザーネーム</th><th>取材日</th><th>投稿日</th><th>進捗</th><th title="インタビュー完了（取材日）から今日まで。投稿完了の人は取材から投稿までの日数">取材からの経過</th><th>Canvaリンク</th><th>インタビュー原稿・写真ドライブ</th><th>議事録</th><th>備考</th><th>登録日</th></tr>${body}${qNoHit(key,cols)}</table></div>
+    <p class="note" style="margin-top:6px">ルートが「マガジン」で、面談日（面談1回目）が決まった学生が自動で表示されます。「＋ 行を追加」から自由に追加することもできます。名前・ユーザーネームは見込み顧客と同じデータです（どちらで直しても両方に反映）。インタビュー原稿のリンクはIAAの「マガジン原稿」、議事録はIAAの「議事録」と同じ欄です（どちらで入れても両方に出ます）。</p>`;
 }
 // 全体リストの上部：チーム全員の「日程調整中」（担当者・調整中にしてからの日数・見込み登録からの日数）
 function renderTeamSched(){
