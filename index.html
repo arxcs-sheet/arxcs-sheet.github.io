@@ -311,7 +311,7 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:#f7f7f9}
 .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
 .admin-sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 textarea.inp{min-height:180px;font-size:12px;line-height:1.6}
-.mv{display:flex;gap:2px}.mv .btn{padding:2px 7px;font-size:10px}.mrow{display:grid;grid-template-columns:auto 1fr auto auto auto auto auto;gap:8px;align-items:center;margin-bottom:6px}
+.drag-h{cursor:grab;user-select:none;touch-action:none;color:var(--sub);font-size:18px;line-height:1;padding:4px 6px;border-radius:6px}.drag-h:hover{background:#eef1f5;color:var(--ink)}.mrow.dragging{opacity:.85;background:#eef3ff;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.12)}.mrow.dragging .drag-h{cursor:grabbing}.mrow{display:grid;grid-template-columns:auto 1fr auto auto auto auto auto;gap:8px;align-items:center;margin-bottom:6px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:60;background:var(--ink);color:#fff;font-size:12px;font-weight:700;padding:10px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90vw}
 .loading{min-height:60vh;display:grid;place-items:center;color:var(--sub);font-size:13px}
 </style>
@@ -1447,10 +1447,10 @@ function renderAdmin(){
     const byOrder=(a,b)=>(a.order??0)-(b.order??0);
     const shownM=(S.members||[]).filter(m=>!m.hidden).sort(byOrder), hiddenM=(S.members||[]).filter(m=>m.hidden).sort(byOrder);
     const rowsOf=arr=>arr.map((m,i)=>{ const n=S.candidates.filter(c=>c.ownerUid===m.id).length;
-      return `<div class="mrow"><span class="mv"><button class="btn sm" data-mem-move="${esc(m.id)}" data-dir="-1" title="上へ"${i===0?" disabled":""}>▲</button><button class="btn sm" data-mem-move="${esc(m.id)}" data-dir="1" title="下へ"${i===arr.length-1?" disabled":""}>▼</button></span><input class="inp" data-mem-name="${esc(m.id)}" value="${esc(m.name)}"/><label class="note" style="white-space:nowrap"><input type="checkbox" data-mem-active="${esc(m.id)}"${m.active!==false?" checked":""}/> ログイン一覧に表示</label><label class="note" style="white-space:nowrap"><input type="checkbox" data-mem-show="${esc(m.id)}"${!m.hidden?" checked":""}/> ダッシュボード等に表示</label>${ADMIN_ALLOWED.includes(m.id)?`<span class="badge" style="background:#e8eeff;color:#2f5bea">管理者</span>`:`<span></span>`}<span class="note" style="white-space:nowrap">${n}件</span>${ADMIN_ALLOWED.includes(m.id)||m.id==="unassigned"?`<span></span>`:`<button class="btn sm" data-mem-del="${esc(m.id)}" title="${n?"担当している見込みがあるため削除できません（非表示にしてください）":"このメンバーを削除"}"${n?" disabled":""}>削除</button>`}</div>`; }).join("");
+      return `<div class="mrow" data-mem-row="${esc(m.id)}"><span class="drag-h" title="ドラッグして並び替え">⠿</span><input class="inp" data-mem-name="${esc(m.id)}" value="${esc(m.name)}"/><label class="note" style="white-space:nowrap"><input type="checkbox" data-mem-active="${esc(m.id)}"${m.active!==false?" checked":""}/> ログイン一覧に表示</label><label class="note" style="white-space:nowrap"><input type="checkbox" data-mem-show="${esc(m.id)}"${!m.hidden?" checked":""}/> ダッシュボード等に表示</label>${ADMIN_ALLOWED.includes(m.id)?`<span class="badge" style="background:#e8eeff;color:#2f5bea">管理者</span>`:`<span></span>`}<span class="note" style="white-space:nowrap">${n}件</span>${ADMIN_ALLOWED.includes(m.id)||m.id==="unassigned"?`<span></span>`:`<button class="btn sm" data-mem-del="${esc(m.id)}" title="${n?"担当している見込みがあるため削除できません（非表示にしてください）":"このメンバーを削除"}"${n?" disabled":""}>削除</button>`}</div>`; }).join("");
     body=`<div class="admin-grid"><section class="dcard"><h3>メンバー一覧</h3>
-      <div class="dsub first">ダッシュボードに表示するメンバー（${shownM.length}人）<span class="note">　▲▼で並び順を変えられます（ダッシュボードやログイン画面などの並び順になります）</span></div>${rowsOf(shownM)||'<div class="note">いません</div>'}
-      ${hiddenM.length?`<div class="dsub">ダッシュボードに表示しないメンバー（${hiddenM.length}人）</div>${rowsOf(hiddenM)}`:""}
+      <div class="dsub first">ダッシュボードに表示するメンバー（${shownM.length}人）<span class="note">　左の「⠿」をドラッグして並び順を変えられます（ダッシュボードやログイン画面などの並び順になります）</span></div><div class="mgrp" data-grp="shown">${rowsOf(shownM)||'<div class="note">いません</div>'}</div>
+      ${hiddenM.length?`<div class="dsub">ダッシュボードに表示しないメンバー（${hiddenM.length}人）</div><div class="mgrp" data-grp="hidden">${rowsOf(hiddenM)}</div>`:""}
       <div class="mrow" style="margin-top:12px;grid-template-columns:1fr auto"><input class="inp" id="newMemberName" placeholder="新しいメンバーの名前"/><button class="btn primary" id="addMemberBtn">追加</button><span></span></div>
       <p class="note">名前を変えると、ログイン画面と一覧の表示が変わります。辞めた人は「ログイン一覧に表示」を外してください（担当していた案件のデータは残ります）。<br>「ダッシュボード等に表示」を外すと、ダッシュボード・担当者別の表・マガジン全体・担当リストの絞り込みなどに出なくなります（その人が担当の数字は「全体」の合計からも外れます）。担当している見込みが0件のメンバーは「削除」できます。<br>「管理」タブを使えるのは、白水 聖也さん・松岡 優斗さんの2人だけです。</p></section></div>`;
   }
@@ -1839,12 +1839,21 @@ function bindApp(){
     if(!cur.size){ el.checked=true; toast("管理者を0人にはできません"); return; }
     if(!el.checked && S.account && id===S.account.memberId && !S.passwordAdmin){ if(el.dataset.confirm!=="1"){ el.checked=true; el.dataset.confirm="1"; toast("自分を管理者から外すと「管理」が使えなくなります。もう一度押すと外します",6000); return; } }
     try{ await enqueue("roles",()=>S.db.doc("settings/roles").set({adminMembers:[...cur]})); toast("保存しました"); }catch(e){ writeFailed(e); } });
-  $$("[data-mem-move]",app).forEach(b=>b.onclick=async()=>{ const id=b.dataset.memMove, dir=Number(b.dataset.dir); const me=(S.members||[]).find(m=>m.id===id); if(!me) return;
-    const grp=(S.members||[]).filter(m=>!!m.hidden===!!me.hidden).sort((a,c)=>(a.order??0)-(c.order??0)); const i=grp.findIndex(m=>m.id===id), j=i+dir; if(j<0||j>=grp.length) return;
-    [grp[i],grp[j]]=[grp[j],grp[i]]; const base=me.hidden?1000:0;
-    const ch=grp.map((m,k)=>[m,base+k+1]).filter(([m,o])=>m.order!==o);
-    ch.forEach(([m,o])=>{ m.order=o; }); S.members=(S.members||[]).slice().sort((a,c)=>(a.order??0)-(c.order??0)); render(true);
-    try{ for(const [m,o] of ch) await enqueue("m/"+m.id,()=>S.db.doc("members/"+m.id).update({order:o})); }catch(e){ writeFailed(e); } });
+  // メンバーの並び替え（⠿をドラッグ。マウス・タッチ両対応）
+  $$(".mgrp .drag-h",app).forEach(h=>h.addEventListener("pointerdown",e=>{
+    const row=h.closest(".mrow"), grp=row.parentElement; if(!grp) return; e.preventDefault(); try{ h.setPointerCapture(e.pointerId); }catch(x){}
+    row.classList.add("dragging"); S.memDragging=true;
+    const move=ev=>{ const rows=[...grp.querySelectorAll(".mrow")].filter(r=>r!==row); let before=null;
+      for(const r of rows){ const rc=r.getBoundingClientRect(); if(ev.clientY < rc.top+rc.height/2){ before=r; break; } }
+      if(before) grp.insertBefore(row,before); else grp.appendChild(row); };
+    const up=async()=>{ document.removeEventListener("pointermove",move); document.removeEventListener("pointerup",up); document.removeEventListener("pointercancel",up);
+      row.classList.remove("dragging"); S.memDragging=false;
+      const ids=[...grp.querySelectorAll(".mrow")].map(r=>r.dataset.memRow), base=grp.dataset.grp==="hidden"?1000:0;
+      const ch=ids.map((id,k)=>[(S.members||[]).find(m=>m.id===id),base+k+1]).filter(([m,o])=>m&&m.order!==o);
+      if(!ch.length) return; ch.forEach(([m,o])=>{ m.order=o; }); S.members=(S.members||[]).slice().sort((x,y)=>(x.order??0)-(y.order??0)); render(true);
+      try{ for(const [m,o] of ch) await enqueue("m/"+m.id,()=>S.db.doc("members/"+m.id).update({order:o})); toast("並び順を保存しました"); }catch(err){ writeFailed(err); } };
+    document.addEventListener("pointermove",move); document.addEventListener("pointerup",up); document.addEventListener("pointercancel",up);
+  }));
   $$("[data-mem-show]",app).forEach(el=>el.onchange=async()=>{ try{ await enqueue("m/"+el.dataset.memShow,()=>S.db.doc("members/"+el.dataset.memShow).update({hidden:!el.checked})); toast(el.checked?"ダッシュボード等に表示します":"ダッシュボード等に表示しないようにしました"); }catch(e){ writeFailed(e); } });
   $$("[data-mem-del]",app).forEach(b=>b.onclick=async()=>{ const id=b.dataset.memDel, m=(S.members||[]).find(x=>x.id===id); if(!m) return;
     if(S.candidates.some(c=>c.ownerUid===id)){ toast("担当している見込みがあるため削除できません。「ダッシュボード等に表示」を外してください"); return; }
