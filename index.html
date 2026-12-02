@@ -177,6 +177,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .ig-cell .cell{min-width:150px}
 .evchips{display:flex;flex-wrap:wrap;gap:4px}.evchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--sub);cursor:pointer;font-family:inherit;white-space:nowrap}
 .evchip:hover:not([disabled]){border-color:var(--ink);color:var(--ink)}.evchip.on{background:#fef3c7;border-color:#f59e0b;color:#92400e}.evchip.on.st-申込{background:#e0f2fe;border-color:#38bdf8;color:#075985}.evchip.on.st-欠席{background:#f3f4f6;border-color:#cbd5e1;color:#6b7280}
+.prop-cell{min-width:190px}.evprop{align-items:center}.evchip.prop{background:#fce7f3;border-color:#f472b6;color:#9d174d}.evchip small{margin-left:4px;font-weight:600;opacity:.8}select.cell.prop-add{min-width:120px;max-width:160px;font-size:12px;padding:3px 6px}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -417,6 +418,14 @@ function eventDefs(){ const m=M(); if(Array.isArray(m.eventDefs)) return m.event
 const eventNames = () => eventDefs().filter(e=>e.active!==false).map(e=>e.name);
 const eventDefByName = n => eventDefs().find(e=>e.name===n);
 const EV_STATUSES=["参加","申込","欠席"];
+/* IAAの「イベント提案」：どのイベントを提案したか（複数可）。c.eventProposals = [{event,date}]（date＝提案した日） */
+const proposalsOf = c => Array.isArray(c.eventProposals) ? c.eventProposals.filter(e=>e&&e.event) : [];
+function proposalCell(c){
+  const l=proposalsOf(c), EV=eventNames(), dis=S.canWrite?"":"disabled";
+  const rest=EV.filter(n=>!l.some(e=>e.event===n));
+  return `<div class="evchips evprop">${l.map(e=>`<button class="evchip on prop" data-prop-rm="${c.id}" data-prop-n="${esc(e.event)}" ${dis} title="押すと提案を取り消し">${esc(e.event)}${e.date?`<small>${esc(md(e.date))}</small>`:""} ✕</button>`).join("")}
+    ${S.canWrite&&rest.length?`<select class="cell prop-add" data-prop-add="${c.id}"><option value="">＋ 提案を追加</option>${rest.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("")}</select>`:""}${!l.length&&!rest.length?'<span class="note">イベント未登録</span>':""}</div>`;
+}
 /* 学生ごとのイベント参加ログ：c.eventLog = [{id,event,date,status,action,feedback,feedbackUrl}]。古いデータ（eventEntries：名前だけ）は参加として扱う */
 function eventsOf(c){
   if(Array.isArray(c.eventLog)) return c.eventLog.map(e=>({...e, date:e.date||(eventDefByName(e.event)||{}).date||""}));
@@ -944,6 +953,7 @@ function studentLog(c){
   add(c.participationDate,"⑤参加（無料体験・モノポリー）","","step");
   add(c.enrolled,"⑥入会","","good"); add(c.declined,"⑦見送り","","bad");
   add(c.mzInterviewDate,"マガジン取材",c.mzStatus?"進捗："+c.mzStatus:"","mag"); add(c.mzPostDate,"マガジン投稿",c.mzStatus||"","mag");
+  proposalsOf(c).forEach(e=>add(e.date,"イベント提案："+e.event,"","ev"));
   const evs=eventsOf(c).filter(e=>e.event);
   evs.forEach(e=>{ const det=[e.action&&"行動："+e.action, e.feedback&&"感想："+e.feedback].filter(Boolean).join("\n");
     if(isDate(e.date)) L.push({d:e.date,label:`イベント${e.status||"参加"}：${e.event}`,detail:det,kind:"ev",url:e.feedbackUrl});
@@ -985,10 +995,11 @@ function renderMtgList(list){
   const rows=list.map((c,i)=>{ const st=computeStatus(c);
     return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c)}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
       ${STEP_LIST_FIELDS.map(f=>`<td class="step-cell${c[f]?" filled":""}" style="--c:var(--s-${f})">${f==="proposal"?cell(c.id,f,c[f],"text","w-s","propList"):cell(c.id,f,c[f],"date")}</td>`).join("")}
+      <td class="prop-cell">${proposalCell(c)}</td>
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
       <td class="keep">${cell(c.id,"memo",c.memo,"text","w-memo")}</td><td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="17">面談中の候補者はいません。見込み顧客の「IAA」列に面談1回目の日付を入れると、ここに表示されます。</td></tr>`;
-  const H=["No","名前","進捗","Instagram",...STEP_LIST_FIELDS.map(f=>STEP_BY[f].label),"⑦見送り","メモ","マガジン原稿","議事録"];
+    || `<tr class="empty-row"><td colspan="18">面談中の候補者はいません。見込み顧客の「IAA」列に面談1回目の日付を入れると、ここに表示されます。</td></tr>`;
+  const H=["No","名前","進捗","Instagram",...STEP_LIST_FIELDS.map(f=>STEP_BY[f].label),"イベント提案","⑦見送り","メモ","マガジン原稿","議事録"];
   return `<div class="scrollx"><table class="t iaa-t"><tr>${H.map((h,i)=>{ const f=STEP_LIST_FIELDS[i-4]; const cls=[i===0?"stk0":"",i===1?"stk1":"",f?"step-th":""].filter(Boolean).join(" "); return `<th${cls?` class="${cls}"`:""}${f?` style="--c:var(--s-${f})"`:""}>${h}</th>`; }).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
 function optionalInterviews(c){ const o=[]; if(c.interview1&&!c.interview2) o.push("interview2"); if(c.interview2&&!c.interview3) o.push("interview3"); return o; }
@@ -1023,16 +1034,17 @@ function renderMtgStep(list){
   const rows=list.map((c,i)=>{ const st=computeStatus(c);
     return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c)}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
     <td style="min-width:420px">${renderNA(c)}<div class="na-history">${renderHistory(c)}</div></td>
-    <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
+    <td class="prop-cell">${proposalCell(c)}</td>
+      <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
     <td class="keep">${cell(c.id,"memo",c.memo,"text","w-memo")}</td><td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="9">面談中の候補者はいません</td></tr>`;
-  return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","Instagram","ネクストアクション","⑦見送り","メモ","マガジン原稿","議事録"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
+    || `<tr class="empty-row"><td colspan="10">面談中の候補者はいません</td></tr>`;
+  return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","Instagram","ネクストアクション","イベント提案","⑦見送り","メモ","マガジン原稿","議事録"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
 function renderMtg(){
   const all=applySort(mine().filter(isIaa), S.iaaSort);
   const ws=words(S.q.iaa); const matched=ws.length?all.filter(c=>wordsMatch(ws,qText(c))):all;
   const list=matched.slice(0,(S.limit&&S.limit.iaa)||PAGE);
-  S.iaaMore=moreRow("iaa",list.length,matched.length,17);
+  S.iaaMore=moreRow("iaa",list.length,matched.length,18);
   const dinfo=dupInfo(S.candidates); const dups=all.filter(c=>dinfo[c.id]);
   const dupStrip=dups.length?`<div class="alert-strip">⚠ 他の登録と重複しているIAAの人が${dups.length}人います：${dups.slice(0,12).map(c=>`<button data-iaa-dup="${esc(nameOf(c))}">${esc(nameOf(c))}（${esc(ownersLabel(dinfo[c.id].others.filter(o=>o.ownerUid!==S.me))||"自分")}）</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}人</span>`:""}</div>`:"";
   return datalist("propList",M().proposals)+qBoxR("iaa",matched.length,all.length)+dupStrip+
@@ -1277,10 +1289,7 @@ const KPIS=[
   {k:"apo",  l:"新規アポ数",  d:(c,p,t)=>inPeriod(c.interview1,p)?[["面談1回目",c.interview1]]:[]},
   {k:"done", l:"アポ実施数",  d:(c,p,t)=>[["interview1","面談1回目"],["interview2","面談2回目"],["interview3","面談3回目"]].filter(([x])=>inPeriod(c[x],p)&&c[x]<=t).map(([x,l])=>[l,c[x]])},
   {k:"a2",   l:"A2基準",      d:(c,p,t)=>inPeriod(c.a2,p)?[["①A2基準達成",c.a2]]:[]},
-  {k:"touch",l:"有効接点数",  sub:"イベント参加＆DML配布", d:(c,p,t)=>{ const r=[]; if(inPeriod(c.dml,p)) r.push(["②DML動画配布",c.dml]);
-      eventsOf(c).filter(e=>e.status==="参加"&&e.event&&inPeriod(e.date,p)&&e.date<=t).forEach(e=>r.push(["イベント参加："+e.event,e.date]));
-      if(/イベント/.test(c.proposal||"")&&inPeriod(c.proposalDate,p)&&!r.some(x=>x[0].startsWith("イベント参加"))) r.push(["④提案日（イベント）",c.proposalDate]);
-      return r; }},
+  {k:"touch",l:"有効接点数",  sub:"A2基準達成", d:(c,p,t)=>inPeriod(c.a2,p)?[["①A2基準達成",c.a2]]:[]},
   {k:"trial",l:"無料体験数",  sub:"モノポリー参加", d:(c,p,t)=>inPeriod(c.participationDate,p)?[["⑤参加日",c.participationDate]]:[]},
   {k:"enr",  l:"入会数",      d:(c,p,t)=>inPeriod(c.enrolled,p)?[["⑥入会",c.enrolled]]:[]},
 ];
@@ -1333,7 +1342,7 @@ function renderKpi(forWho, p, today){
     <div class="kpi-cards">${cards}</div>${renderKpiDrill(allC,today)}
     <div class="kpi-tables"><div><div class="dsub first" style="display:flex;gap:6px;align-items:center">担当者別<button class="chip${mode==="period"?" active":""}" data-kpi-mode="period">${p.ym?periodLabel(p):"全期間"}</button><button class="chip${mode==="total"?" active":""}" data-kpi-mode="total">通算</button><span class="note">行を押すとその人の数字に切り替わります</span></div><div class="scrollx">${memTable}</div></div>
     <div><div class="dsub first">月別の推移（${esc(whoLabel)}）</div><div class="scrollx">${monTable}</div></div></div>
-    <p class="note" style="margin:8px 0 0">新規アポ数＝面談1回目の日付がその期間の人数（予定を含む）／アポ実施数＝面談1〜3回目のうち実施済みの回数／A2基準＝①A2基準達成の人数／有効接点数＝②DML動画配布、またはイベントに参加した（参加ログの日付が入った）人数。③提案が「イベント」で④提案日が入った人も含む／無料体験数＝⑤参加日（モノポリー参加）の人数／入会数＝⑥入会の人数</p></section>`;
+    <p class="note" style="margin:8px 0 0">新規アポ数＝面談1回目の日付がその期間の人数（予定を含む）／アポ実施数＝面談1〜3回目のうち実施済みの回数／A2基準＝①A2基準達成の人数／有効接点数＝①A2基準達成の日付がその期間の人数／無料体験数＝⑤参加日（モノポリー参加）の人数／入会数＝⑥入会の人数</p></section>`;
 }
 function renderDash(forWho, label){
   const now=new Date(), today=ymd(now), p=S.dashPeriod;
@@ -1756,6 +1765,8 @@ function bindApp(){
 
   // 日程調整
   $$("[data-sched-start]",app).forEach(b=>b.onclick=()=>startSched(b.dataset.schedStart));
+  $$("[data-prop-add]",app).forEach(el=>el.onchange=()=>{ const c=S.candidates.find(x=>x.id===el.dataset.propAdd); if(!c||!el.value) return; const l=proposalsOf(c).slice(); if(!l.some(e=>e.event===el.value)) l.push({event:el.value,date:todayStr()}); savePatch(c.id,{eventProposals:l}); });
+  $$("[data-prop-rm]",app).forEach(b=>b.onclick=()=>{ const c=S.candidates.find(x=>x.id===b.dataset.propRm); if(!c) return; savePatch(c.id,{eventProposals:proposalsOf(c).filter(e=>e.event!==b.dataset.propN)}); });
   const mar=document.getElementById("magAddRow"); if(mar) mar.onclick=addBlankMag;
   $$("[data-magf]",app).forEach(b=>b.onclick=()=>{ const key=S.tab; const f=S.magF=S.magF||{}; const ff=f[key]=f[key]||{}; ff[b.dataset.magf]=b.dataset.v; if(!["status","sort","pmode"].includes(b.dataset.magf)) ff.status=""; render(true); });
   $$("[data-mag-member]",app).forEach(b=>b.onclick=()=>{ const f=S.magF=S.magF||{}; const ff=f.magall=f.magall||{}; ff.member=ff.member===b.dataset.magMember?"":b.dataset.magMember; ff.status=""; render(true); });
