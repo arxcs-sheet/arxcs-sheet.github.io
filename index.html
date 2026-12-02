@@ -155,7 +155,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .mz-u .lk-go{flex:none}
 .mz-el{display:inline-block;border-radius:999px;padding:2px 9px;font-weight:800;font-size:12px}.mz-el.el-ok{background:#eef2f7;color:#334155}.mz-el.el-warn{background:#ffedd5;color:#9a3412}.mz-el.el-bad{background:#fee2e2;color:#b91c1c}
 .kpi-wrap{margin-bottom:14px}.kpi-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
-.kpi-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.kpi-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 @media(max-width:900px){.kpi-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:520px){.kpi-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpi-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
 .kpi-l{font-size:12px;font-weight:800;color:var(--sub)}.kpi-l small{display:block;font-weight:600;font-size:10px}
@@ -311,7 +311,7 @@ tr.clickable{cursor:pointer}tr.clickable:hover td{background:#f7f7f9}
 .admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
 .admin-sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 textarea.inp{min-height:180px;font-size:12px;line-height:1.6}
-.mrow{display:grid;grid-template-columns:1fr auto auto auto;gap:8px;align-items:center;margin-bottom:6px}
+.mrow{display:grid;grid-template-columns:1fr auto auto auto auto auto;gap:8px;align-items:center;margin-bottom:6px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:60;background:var(--ink);color:#fff;font-size:12px;font-weight:700;padding:10px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:90vw}
 .loading{min-height:60vh;display:grid;place-items:center;color:var(--sub);font-size:13px}
 </style>
@@ -375,6 +375,9 @@ function moreRow(key, shown, total, cols){ return total>shown?`<tr><td colspan="
 function freshOv(){ return {grade:"",route:"",region:"",university:"",progress:"",member:"",q:""}; }
 function M(){ return S.masters || DEFAULT_MASTERS; }
 function activeMembers(){ return (S.members||[]).filter(m=>m.active!==false); }
+// ダッシュボードや集計に出すメンバー（管理画面で「ダッシュボード等に表示」を外した人＝hidden は出さない）
+function shownMembers(){ return (S.members||[]).filter(m=>!m.hidden); }
+const hiddenOwner = id => (S.members||[]).some(m=>m.id===id && m.hidden);
 function memberName(id){ if(id==="__admin__") return "管理者"; if(memberCache.src!==S.members){ memberCache={src:S.members,map:new Map((S.members||[]).map(m=>[m.id,m.name]))}; } return memberCache.map.get(id)||""; }
 
 /* ================== ユーティリティ ================== */
@@ -1130,7 +1133,7 @@ const magMonth = c => isDate(c.mzPostDate) ? c.mzPostDate.slice(0,7) : "";
 function renderMag(all){
   const key=all?"magall":"mag";
   const pinnedIds=all?[]:(S.magPinned||[]);
-  const base=(all?S.candidates:mine()).filter(c=>isMag(c) && (nameOf(c) || pinnedIds.includes(c.id)));
+  const base=(all?S.candidates.filter(c=>!hiddenOwner(c.ownerUid)):mine()).filter(c=>isMag(c) && (nameOf(c) || pinnedIds.includes(c.id)));
   const f=S.magF=S.magF||{}; const ff=f[key]=f[key]||{};
   const fm=all?(ff.member||""):"";
   const pool=fm?base.filter(c=>c.ownerUid===fm):base;
@@ -1173,8 +1176,8 @@ function renderMag(all){
   // 全体：担当者ごとの進捗の表
   let team="";
   if(all){
-    const ms=(S.members||[]).filter(m=>base.some(c=>c.ownerUid===m.id));
-    const extra=[...new Set(base.map(c=>c.ownerUid))].filter(id=>!ms.some(m=>m.id===id)).map(id=>({id,name:memberName(id)||"未割当"}));
+    const ms=shownMembers().filter(m=>base.some(c=>c.ownerUid===m.id));
+    const extra=[...new Set(base.map(c=>c.ownerUid))].filter(id=>!ms.some(m=>m.id===id)&&!hiddenOwner(id)).map(id=>({id,name:memberName(id)||"未割当"}));
     const mm=[...ms,...extra];
     const cnt=(id,s2)=>base.filter(c=>c.ownerUid===id && (!s2||magStatus(c)===s2) && (!mon || (mon==="open"?magStatus(c)!=="投稿完了":magMonth(c)===mon))).length;
     team=`<section class="dcard" style="margin-bottom:12px"><h3 style="margin:0 0 8px">担当者ごとの進捗${mon?`（${mon==="open"?"未投稿":monLabel(mon)}）`:""}</h3><div class="scrollx"><table class="t"><tr><th>担当</th>${MAG_STATUSES.map(x=>`<th style="white-space:nowrap">${x}</th>`).join("")}<th>合計</th><th style="white-space:nowrap" title="インタビュー完了から${MAG_ALERT}日以上たって、まだ投稿完了していない人">${MAG_ALERT}日以上</th></tr>
@@ -1202,8 +1205,8 @@ function renderMag(all){
     } else {
       const st=pmode, list=base.filter(c=>hits(c,st)&&monthOf(c,st));
       const pm=[...new Set(list.map(c=>monthOf(c,st)))].sort().reverse();
-      const pmem=(S.members||[]).filter(m=>list.some(c=>c.ownerUid===m.id));
-      const ex2=[...new Set(list.map(c=>c.ownerUid))].filter(id=>!pmem.some(m=>m.id===id)).map(id=>({id,name:memberName(id)||"未割当"}));
+      const pmem=shownMembers().filter(m=>list.some(c=>c.ownerUid===m.id));
+      const ex2=[...new Set(list.map(c=>c.ownerUid))].filter(id=>!pmem.some(m=>m.id===id)&&!hiddenOwner(id)).map(id=>({id,name:memberName(id)||"未割当"}));
       const cols2=[...pmem,...ex2];
       const pc=(id,m)=>list.filter(c=>(!id||c.ownerUid===id)&&(!m||monthOf(c,st)===m)).length;
       const isPost=st==="投稿完了";
@@ -1213,7 +1216,7 @@ function renderMag(all){
       team+=`<section class="dcard" style="margin-bottom:12px"><h3 style="margin:0 0 4px">月別の数字（${esc(st)}・担当者別）</h3><p class="note" style="margin:0 0 8px">${basisLbl(st)}で数えています${st==="取材数"?"（取材日が入っている人。未着手・見送りは除く）":"（進捗は今の状態）"}。</p>${pmChips}<div class="scrollx">${tbl||'<div class="note">まだデータがありません</div>'}</div></section>`;
     }
   }
-  const memChips=all?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"><button class="chip${fm?"":" active"}" data-magf="member" data-v="">全員<b>${base.length}</b></button>${(S.members||[]).filter(m=>base.some(c=>c.ownerUid===m.id)).map(m=>`<button class="chip${fm===m.id?" active":""}" data-magf="member" data-v="${esc(m.id)}">${esc(m.name)}<b>${base.filter(c=>c.ownerUid===m.id).length}</b></button>`).join("")}</div>`:"";
+  const memChips=all?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px"><button class="chip${fm?"":" active"}" data-magf="member" data-v="">全員<b>${base.length}</b></button>${shownMembers().filter(m=>base.some(c=>c.ownerUid===m.id)).map(m=>`<button class="chip${fm===m.id?" active":""}" data-magf="member" data-v="${esc(m.id)}">${esc(m.name)}<b>${base.filter(c=>c.ownerUid===m.id).length}</b></button>`).join("")}</div>`:"";
   return `${all?`<p class="note" style="margin:0 0 8px">チーム全員の、ルートが「マガジン」で面談日が決まった学生の進捗です（全員が見られます。編集できるのは自分の担当の行だけです）。</p>`:""}
     ${team}${memChips}
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><button class="chip${mon?"":" active"}" data-magf="month" data-v="">すべて<b>${pool.length}</b></button><button class="chip${mon==="open"?" active":""}" data-magf="month" data-v="open">未投稿<b>${openN}</b></button>${months.map(m=>`<button class="chip${mon===m?" active":""}" data-magf="month" data-v="${m}">${monLabel(m)}投稿<b>${pool.filter(c=>magMonth(c)===m).length}</b></button>`).join("")}</div>
@@ -1243,7 +1246,7 @@ function renderTeamSched(){
       <td style="white-space:nowrap">${x.r==null?"—":x.r+"日"}<span class="note">（${md(registeredDate(c))||"—"}）</span></td>
       <td>${pill(progressOf(c))}</td><td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.schedNote||"")}">${esc(c.schedNote||"")}</td></tr>`; }).join("")
     || `<tr class="empty-row"><td colspan="9">${fm?"この担当者の日程調整中の人はいません":"日程調整中の人はいません"}</td></tr>`;
-  const ms=(S.members||[]).filter(m=>byM[m.id]);
+  const ms=shownMembers().filter(m=>byM[m.id]);
   return `<section class="dcard" style="margin-bottom:14px">
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px"><h3 style="margin:0">日程調整中 <span class="tab-count">${list.length}</span></h3>
       <button class="chip${fm?"":" active"}" data-sched-member="">全員<b>${list.length}</b></button>${ms.map(m=>`<button class="chip${fm===m.id?" active":""}" data-sched-member="${esc(m.id)}">${esc(m.name)}<b>${byM[m.id]}</b></button>`).join("")}</div>
@@ -1262,7 +1265,7 @@ function renderOverview(all){
     || `<tr class="empty-row"><td colspan="${H.length}">条件に合う人はいません</td></tr>`;
   const known=new Set(uniNames()); const uOpts=[...uniNames(),...[...new Set(S.candidates.map(c=>c.university).filter(u=>u&&!known.has(u)))].sort((a,b)=>a.localeCompare(b,"ja"))];
   const sel=(k,l,opts,labels)=>`<label class="filter">${l}<select data-ov="${k}" data-ov-key="${key}"><option value="">すべて</option>${opts.map((o,i)=>`<option value="${esc(o)}"${o===f[k]?" selected":""}>${esc(labels?labels[i]:o)}</option>`).join("")}</select></label>`;
-  const ms=S.members||[];
+  const ms=shownMembers();
   return `<div class="toolbar"><b style="font-size:13px">${all?"チーム全員の案件":"自分の案件"}</b><span class="count">${rows.length}人${anyF?"（絞り込み中）":""}</span></div>
     <div class="toolbar">${all?sel("member","担当",ms.map(m=>m.id),ms.map(m=>m.name)):""}${sel("university","大学",uOpts)}${sel("region","地域",REGION_OPTIONS)}${sel("grade","学年",M().gradYears)}${sel("route","ルート",M().routes)}
       <label class="filter">検索<input data-ov-q="${key}" value="${esc(f.q)}" placeholder="${all?"氏名・大学・部活・担当者など":"氏名・部活など"}" style="min-width:${all?220:140}px"/></label>${anyF?`<button class="btn sm" data-ov-clear="${key}">条件をクリア</button>`:""}</div>
@@ -1286,11 +1289,10 @@ function stats(nums){ const v=nums.filter(n=>n!==null&&n>=0).sort((a,b)=>a-b); i
    無料体験数   …⑤参加日（モノポリー参加）がその期間の人数
    入会数       …⑥入会の日付がその期間の人数 */
 const KPIS=[
-  {k:"apo",  l:"新規アポ数",  d:(c,p,t)=>inPeriod(c.interview1,p)?[["面談1回目",c.interview1]]:[]},
-  {k:"done", l:"アポ実施数",  d:(c,p,t)=>[["interview1","面談1回目"],["interview2","面談2回目"],["interview3","面談3回目"]].filter(([x])=>inPeriod(c[x],p)&&c[x]<=t).map(([x,l])=>[l,c[x]])},
-  {k:"a2",   l:"A2基準",      d:(c,p,t)=>inPeriod(c.a2,p)?[["①A2基準達成",c.a2]]:[]},
-  {k:"touch",l:"有効接点数",  sub:"A2基準達成", d:(c,p,t)=>inPeriod(c.a2,p)?[["①A2基準達成",c.a2]]:[]},
-  {k:"trial",l:"無料体験数",  sub:"モノポリー参加", d:(c,p,t)=>inPeriod(c.participationDate,p)?[["⑤参加日",c.participationDate]]:[]},
+  {k:"apo",  l:"新規面談数",  d:(c,p,t)=>inPeriod(c.interview1,p)?[["面談1回目",c.interview1]]:[]},
+  {k:"done", l:"面談実施数",  d:(c,p,t)=>[["interview1","面談1回目"],["interview2","面談2回目"],["interview3","面談3回目"]].filter(([x])=>inPeriod(c[x],p)&&c[x]<=t).map(([x,l])=>[l,c[x]])},
+  {k:"touch",l:"有効接点数",  sub:"A2基準", d:(c,p,t)=>inPeriod(c.a2,p)?[["①A2基準達成",c.a2]]:[]},
+  {k:"trial",l:"無料体験数",  sub:"提案数＆モノポリー", d:(c,p,t)=>{ const r=[]; if(inPeriod(c.proposalDate,p)) r.push(["④提案日"+(c.proposal?"（"+c.proposal+"）":""),c.proposalDate]); if(inPeriod(c.participationDate,p)) r.push(["⑤参加日（モノポリー）",c.participationDate]); return r; }},
   {k:"enr",  l:"入会数",      d:(c,p,t)=>inPeriod(c.enrolled,p)?[["⑥入会",c.enrolled]]:[]},
 ];
 KPIS.forEach(x=>{ x.one=x.k!=="done"; x.f=(c,p,t)=>{ const r=x.d(c,p,t); return x.one?(r.length?1:0):r.length; }; });
@@ -1311,7 +1313,7 @@ function renderKpiDrill(allC,today){
     <div class="scrollx" style="max-height:420px;overflow:auto"><table class="t"><tr><th class="stk1">名前</th><th>担当者</th><th>該当</th><th>進捗</th><th>ルート</th><th></th></tr>${body}</table></div></div>`;
 }
 function renderKpi(forWho, p, today){
-  const allC=S.candidates.filter(c=>nameOf(c));
+  const allC=S.candidates.filter(c=>nameOf(c) && !hiddenOwner(c.ownerUid));
   const who = S.kpiWho===undefined ? (forWho||"") : S.kpiWho;   // ""=全体
   const scope=who?allC.filter(c=>c.ownerUid===who):allC;
   const whoLabel=who?(memberName(who)||"")+"さん":"全体";
@@ -1322,7 +1324,7 @@ function renderKpi(forWho, p, today){
   // 担当者別
   const mode=S.kpiMode||"period";
   const mp=mode==="total"?{}:p;
-  const ms=(S.members||[]).filter(m=>m.id!=="unassigned").map(m=>({m,v:kpiCount(allC.filter(c=>c.ownerUid===m.id),mp,today),t:kpiCount(allC.filter(c=>c.ownerUid===m.id),{},today)}))
+  const ms=shownMembers().filter(m=>m.id!=="unassigned").map(m=>({m,v:kpiCount(allC.filter(c=>c.ownerUid===m.id),mp,today),t:kpiCount(allC.filter(c=>c.ownerUid===m.id),{},today)}))
     .filter(x=>x.m.active!==false || KPIS.some(k=>x.t[k.k]));
   const sum=kpiCount(allC,mp,today);
   const memTable=`<table class="t kpi-t"><tr><th>担当者</th>${KPIS.map(x=>`<th>${x.l}</th>`).join("")}</tr>
@@ -1337,12 +1339,12 @@ function renderKpi(forWho, p, today){
     ${months.map(m=>{ const v=kpiCount(scope,{ym:m},today); return `<tr class="${p.ym===m?"kpi-sel":""}"><td style="white-space:nowrap;font-weight:700">${m.slice(0,4)}年${Number(m.slice(5,7))}月</td>${KPIS.map(k=>`<td class="num kpi-cell"${dz(k.k,who,m,0)}>${v[k.k]||'<span class="note">·</span>'}</td>`).join("")}</tr>`; }).join("")}
     <tr><td style="font-weight:900">通算</td>${KPIS.map(k=>`<td class="num kpi-cell"${dz(k.k,who,"",0)}><b>${tot[k.k]}</b></td>`).join("")}</tr></table>`;
   return `<section class="dcard kpi-wrap"><div class="kpi-head"><h3 style="margin:0">主要指標（${esc(whoLabel)}・${pl}）</h3>
-      <label class="filter">表示<select id="kpiWho"><option value="">全体</option>${(S.members||[]).filter(m=>m.id!=="unassigned"&&(m.active!==false||allC.some(c=>c.ownerUid===m.id))).map(m=>`<option value="${esc(m.id)}"${who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
+      <label class="filter">表示<select id="kpiWho"><option value="">全体</option>${shownMembers().filter(m=>m.id!=="unassigned"&&(m.active!==false||allC.some(c=>c.ownerUid===m.id))).map(m=>`<option value="${esc(m.id)}"${who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
       <span class="note">上の「期間」で月・週を選ぶと、その期間の数字になります（全期間＝通算）</span></div>
     <div class="kpi-cards">${cards}</div>${renderKpiDrill(allC,today)}
     <div class="kpi-tables"><div><div class="dsub first" style="display:flex;gap:6px;align-items:center">担当者別<button class="chip${mode==="period"?" active":""}" data-kpi-mode="period">${p.ym?periodLabel(p):"全期間"}</button><button class="chip${mode==="total"?" active":""}" data-kpi-mode="total">通算</button><span class="note">行を押すとその人の数字に切り替わります</span></div><div class="scrollx">${memTable}</div></div>
     <div><div class="dsub first">月別の推移（${esc(whoLabel)}）</div><div class="scrollx">${monTable}</div></div></div>
-    <p class="note" style="margin:8px 0 0">新規アポ数＝面談1回目の日付がその期間の人数（予定を含む）／アポ実施数＝面談1〜3回目のうち実施済みの回数／A2基準＝①A2基準達成の人数／有効接点数＝①A2基準達成の日付がその期間の人数／無料体験数＝⑤参加日（モノポリー参加）の人数／入会数＝⑥入会の人数</p></section>`;
+    <p class="note" style="margin:8px 0 0">新規面談数＝面談1回目の日付がその期間の人数（予定を含む）／面談実施数＝面談1〜3回目のうち実施済みの回数／有効接点数＝①A2基準達成の人数／無料体験数＝④提案日または⑤参加日（モノポリー）がその期間の人数／入会数＝⑥入会の人数</p></section>`;
 }
 function renderDash(forWho, label){
   const now=new Date(), today=ymd(now), p=S.dashPeriod;
@@ -1440,13 +1442,13 @@ function renderAdmin(){
   else if(sec==="events") body=renderEventAdmin();
   else if(sec==="invite") body=renderInvites();
   else if(sec==="dash"){ const who=S.adminDashWho;
-    body=`<div class="toolbar"><label class="filter">担当者<select id="adminDashWho"><option value="">全員</option>${(S.members||[]).map(m=>`<option value="${esc(m.id)}"${who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label></div>`+renderDash(who||null, who?memberName(who)+"さんの数字":"全員の数字"); }
+    body=`<div class="toolbar"><label class="filter">担当者<select id="adminDashWho"><option value="">全員</option>${shownMembers().map(m=>`<option value="${esc(m.id)}"${who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label></div>`+renderDash(who||null, who?memberName(who)+"さんの数字":"全員の数字"); }
   else if(sec==="members"){
     const ms=(S.members||[]).slice().sort((a,b)=>(a.order??0)-(b.order??0));
     body=`<div class="admin-grid"><section class="dcard"><h3>メンバー一覧</h3>${ms.map(m=>{ const n=S.candidates.filter(c=>c.ownerUid===m.id).length;
-      return `<div class="mrow"><input class="inp" data-mem-name="${esc(m.id)}" value="${esc(m.name)}"/><label class="note" style="white-space:nowrap"><input type="checkbox" data-mem-active="${esc(m.id)}"${m.active!==false?" checked":""}/> ログイン一覧に表示</label>${ADMIN_ALLOWED.includes(m.id)?`<span class="badge" style="background:#e8eeff;color:#2f5bea">管理者</span>`:`<span></span>`}<span class="note" style="white-space:nowrap">${n}件</span></div>`; }).join("")||'<div class="note">まだいません</div>'}
+      return `<div class="mrow"><input class="inp" data-mem-name="${esc(m.id)}" value="${esc(m.name)}"/><label class="note" style="white-space:nowrap"><input type="checkbox" data-mem-active="${esc(m.id)}"${m.active!==false?" checked":""}/> ログイン一覧に表示</label><label class="note" style="white-space:nowrap"><input type="checkbox" data-mem-show="${esc(m.id)}"${!m.hidden?" checked":""}/> ダッシュボード等に表示</label>${ADMIN_ALLOWED.includes(m.id)?`<span class="badge" style="background:#e8eeff;color:#2f5bea">管理者</span>`:`<span></span>`}<span class="note" style="white-space:nowrap">${n}件</span>${ADMIN_ALLOWED.includes(m.id)||m.id==="unassigned"?`<span></span>`:`<button class="btn sm" data-mem-del="${esc(m.id)}" title="${n?"担当している見込みがあるため削除できません（非表示にしてください）":"このメンバーを削除"}"${n?" disabled":""}>削除</button>`}</div>`; }).join("")||'<div class="note">まだいません</div>'}
       <div class="mrow" style="margin-top:12px"><input class="inp" id="newMemberName" placeholder="新しいメンバーの名前"/><button class="btn primary" id="addMemberBtn">追加</button><span></span></div>
-      <p class="note">名前を変えると、ログイン画面と一覧の表示が変わります。辞めた人は「ログイン一覧に表示」を外してください（担当していた案件のデータは残ります）。<br>「管理」タブを使えるのは、白水 聖也さん・松岡 優斗さんの2人だけです。</p></section></div>`;
+      <p class="note">名前を変えると、ログイン画面と一覧の表示が変わります。辞めた人は「ログイン一覧に表示」を外してください（担当していた案件のデータは残ります）。<br>「ダッシュボード等に表示」を外すと、ダッシュボード・担当者別の表・マガジン全体・担当リストの絞り込みなどに出なくなります（その人が担当の数字は「全体」の合計からも外れます）。担当している見込みが0件のメンバーは「削除」できます。<br>「管理」タブを使えるのは、白水 聖也さん・松岡 優斗さんの2人だけです。</p></section></div>`;
   }
   else if(sec==="masters"){
     const m=M(), ta=(k,l,v,hint)=>`<section class="dcard"><h3>${l}</h3><textarea class="inp" data-master="${k}">${esc(v)}</textarea><p class="note">${hint||"1行に1つずつ入力します。"}</p></section>`;
@@ -1833,6 +1835,12 @@ function bindApp(){
     if(!cur.size){ el.checked=true; toast("管理者を0人にはできません"); return; }
     if(!el.checked && S.account && id===S.account.memberId && !S.passwordAdmin){ if(el.dataset.confirm!=="1"){ el.checked=true; el.dataset.confirm="1"; toast("自分を管理者から外すと「管理」が使えなくなります。もう一度押すと外します",6000); return; } }
     try{ await enqueue("roles",()=>S.db.doc("settings/roles").set({adminMembers:[...cur]})); toast("保存しました"); }catch(e){ writeFailed(e); } });
+  $$("[data-mem-show]",app).forEach(el=>el.onchange=async()=>{ try{ await enqueue("m/"+el.dataset.memShow,()=>S.db.doc("members/"+el.dataset.memShow).update({hidden:!el.checked})); toast(el.checked?"ダッシュボード等に表示します":"ダッシュボード等に表示しないようにしました"); }catch(e){ writeFailed(e); } });
+  $$("[data-mem-del]",app).forEach(b=>b.onclick=async()=>{ const id=b.dataset.memDel, m=(S.members||[]).find(x=>x.id===id); if(!m) return;
+    if(S.candidates.some(c=>c.ownerUid===id)){ toast("担当している見込みがあるため削除できません。「ダッシュボード等に表示」を外してください"); return; }
+    const acc=(S.accounts||[]).filter(a=>a.memberId===id).length;
+    if(!confirm(`「${m.name}」を削除します。元に戻せません。${acc?`\nこのメンバーに紐づいたログイン（${acc}件）は使えなくなります。`:""}\nよろしいですか？`)) return;
+    try{ await enqueue("m/"+id,()=>S.db.doc("members/"+id).delete()); toast("削除しました"); }catch(e){ writeFailed(e); } });
   $$("[data-mem-active]",app).forEach(el=>el.onchange=async()=>{ try{ await enqueue("m/"+el.dataset.memActive,()=>S.db.doc("members/"+el.dataset.memActive).update({active:el.checked})); }catch(e){ writeFailed(e); } });
   const amb=document.getElementById("addMemberBtn"); if(amb) amb.onclick=async()=>{ const i=document.getElementById("newMemberName"), n=i.value.trim(); if(!n){ i.focus(); return; } if(await addMember(n)) toast(`${n} さんを追加しました`); };
   const osb=document.getElementById("origSyncBtn"); if(osb) osb.onclick=()=>syncAllToOrig(true);
