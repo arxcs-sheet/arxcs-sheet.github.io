@@ -180,6 +180,11 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .prop-cell{min-width:190px}.evprop{align-items:center}.evchip.prop{background:#ccfbf1;border-color:#14b8a6;color:#0f5f58}.evchip small{margin-left:4px;font-weight:600;opacity:.8}select.cell.prop-add{min-width:120px;max-width:160px;font-size:12px;padding:3px 6px}
 .a2def{margin-top:10px;border:1px solid #ddd6fe;background:#faf8ff;border-radius:12px;padding:8px 12px}.a2def-h{border:0;background:none;font:inherit;font-weight:800;font-size:13px;color:#5b21b6;cursor:pointer;padding:2px 0}
 .a2def-b p{margin:6px 0 4px;font-size:13px;font-weight:700}.a2def-b ul{margin:0;padding:0;list-style:none;column-count:2;column-gap:28px;font-size:13px;line-height:1.75}@media(max-width:700px){.a2def-b ul{column-count:1}}.a2box{color:#7c3aed;margin-right:6px}
+.iaa-t td.stk1,.iaa-t th.stk1{min-width:260px}.pf-btn{margin-left:6px;border:1px solid var(--line);background:#fff;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:var(--sub);cursor:pointer;font-family:inherit;white-space:nowrap}.pf-btn:hover{border-color:var(--ink);color:var(--ink)}.pf-btn b{margin-left:4px;color:#6d28d9}.pf-btn.has{border-color:#c4b5fd;background:#faf8ff}
+.pf-wrap{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}@media(max-width:800px){.pf-wrap{grid-template-columns:1fr}}
+.pf-a2{border:1px solid #ddd6fe;background:#faf8ff;border-radius:12px;padding:10px 12px}.pf-a2-h{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin-bottom:6px}.pf-cnt{margin-left:auto;font-weight:800;font-size:12px;color:var(--sub)}.pf-cnt.ok{color:#6d28d9}
+.pf-a2-list{display:grid;gap:3px}.pf-chk{display:flex;gap:6px;align-items:flex-start;font-size:13px;cursor:pointer}.pf-chk input{margin-top:3px;accent-color:#7c3aed}
+.pf-note{display:flex;flex-direction:column;gap:6px}.pf-note textarea{min-height:230px;resize:vertical;font:inherit;line-height:1.6}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -485,9 +490,11 @@ function cell(id, field, value, type, cls, list){
 }
 const pill = st => st ? `<span class="pill s-${esc(st)}">${esc(st)}</span>` : `<span class="pill">—</span>`;
 // IAA用：名前・ふりがなを横1行、大学などをその下に1行（はみ出す分は「…」）
-function profileLine(c){
+function profileLine(c, opt){
   const meta=[c.university,c.gradYear,c.club].filter(Boolean).join("・");
-  return `<div class="pline"><div class="pl1"><span class="pn" data-open-student="${c.id}" title="学生情報・ログを開く">${esc(nameOf(c)||"（名前未入力）")}</span>${fullFuri(c)?`<span class="pf">${esc(fullFuri(c))}</span>`:""}</div>${meta?`<div class="pm" title="${esc(meta)}">${esc(meta)}</div>`:""}</div>`;
+  const n=a2Checked(c).length;
+  const pf=opt&&opt.pf?`<button class="pf-btn${n?" has":""}" data-open-student="${c.id}" title="ポートフォリオ（メモ・A2基準チェック）を開く">ポートフォリオ${n?`<b>A2 ${n}</b>`:""}</button>`:"";
+  return `<div class="pline"><div class="pl1"><span class="pn" data-open-student="${c.id}" title="学生情報・ログを開く">${esc(nameOf(c)||"（名前未入力）")}</span>${fullFuri(c)?`<span class="pf">${esc(fullFuri(c))}</span>`:""}${pf}</div>${meta?`<div class="pm" title="${esc(meta)}">${esc(meta)}</div>`:""}</div>`;
 }
 function progressLine(c, st){ return `<div class="prog">${pill(st)}<span class="pd">${md(latestActionDate(c))||"—"}</span></div>`; }
 function profileCell(c){
@@ -988,6 +995,13 @@ function renderStudent(){
       <div style="margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">${pill(computeStatus(c))}${h?(insta?`<a href="${esc(insta)}" target="_blank" rel="noopener">@${esc(h)} ↗</a>`:`<span>@${esc(h)}</span>`):""}${links?`<span>${links}</span>`:""}</div></div>
       <button class="btn" data-student-close>閉じる</button></div>
     ${c.memo?`<div class="sm-memo"><b>メモ</b> ${esc(c.memo)}</div>`:""}
+    <h4>ポートフォリオ</h4>
+    <div class="pf-wrap">
+      <div class="pf-a2"><div class="pf-a2-h"><b>A2基準</b><span class="note">（${esc(A2_DEF_LEAD)}）</span><span class="pf-cnt${a2Checked(c).length?" ok":""}">${a2Checked(c).length} / ${A2_DEF_ITEMS.length} 項目</span></div>
+        <div class="pf-a2-list">${A2_DEF_ITEMS.map((x,i)=>`<label class="pf-chk"><input type="checkbox" data-a2chk="${i}"${a2Checked(c).includes(x)?" checked":""}${ed?"":" disabled"}/> ${esc(x)}</label>`).join("")}</div>
+        ${a2Checked(c).length?(c.a2?`<div class="note">①A2基準達成：${esc(slash(c.a2))}</div>`:(ed?`<button class="btn sm" data-a2-date style="margin-top:6px">①A2基準達成に今日の日付を入れる</button>`:"")):""}</div>
+      <div class="pf-note"><b>メモ（自由記入）</b><textarea class="inp" data-pf-note placeholder="面談で聞いたこと、本人の課題・目標、次に話すことなど" ${ed?"":"disabled"}>${esc(c.portfolioNote||"")}</textarea></div>
+    </div>
     <h4>イベント参加・行動・感想</h4>
     <div class="scrollx"><table class="t sm-ev"><tr><th>イベント</th><th>参加日</th><th>状態</th><th>行動</th><th>感想（感想フォームの回答など）</th><th>感想フォーム</th><th></th></tr>${evRows}</table></div>
     ${ed?`<button class="btn sm" data-sev-add style="margin-top:6px">＋ イベント参加を追加</button>`:""}
@@ -999,7 +1013,7 @@ const STEP_LIST_FIELDS=["interview1","interview2","interview3","a2","dml","propo
 function renderMtgList(list){
   const info=dupInfo(S.candidates);
   const rows=list.map((c,i)=>{ const st=computeStatus(c);
-    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c)}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
+    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c,{pf:true})}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
       ${STEP_LIST_FIELDS.map(f=>`<td class="step-cell${c[f]?" filled":""}" style="--c:var(--s-${f})">${f==="proposal"?cell(c.id,f,c[f],"text","w-s","propList"):cell(c.id,f,c[f],"date")}</td>`).join("")}
       <td class="prop-cell">${proposalCell(c)}</td>
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
@@ -1038,7 +1052,7 @@ function renderHistory(c){
 function renderMtgStep(list){
   const info=dupInfo(S.candidates);
   const rows=list.map((c,i)=>{ const st=computeStatus(c);
-    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c)}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
+    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c,{pf:true})}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
     <td style="min-width:420px">${renderNA(c)}<div class="na-history">${renderHistory(c)}</div></td>
     <td class="prop-cell">${proposalCell(c)}</td>
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
@@ -1302,6 +1316,7 @@ KPIS.forEach(x=>{ x.one=x.k!=="done"; x.f=(c,p,t)=>{ const r=x.d(c,p,t); return 
 // A2基準の定義（ダッシュボードに表示）
 const A2_DEF_LEAD="面談学生が以下の課題を一つ以上認識している状態。";
 const A2_DEF_ITEMS=["実際に売上はあるが、これ以上伸ばせない。","将来起業・独立するために学びが必要。","実践（アウトプット）が足りないこと。","経営に興味がある。","将来のお金についての知識が必要。","競技を続けるなら稼ぐ知識が必要。","部活だけの4年間への危機感がある。","競技引退後のビジョンがないこと。","関わっている人脈が狭いこと。","ただレールに乗った就活に違和感がある。"];
+const a2Checked = c => Array.isArray(c.a2Checks) ? c.a2Checks.filter(x=>A2_DEF_ITEMS.includes(x)) : [];
 function renderA2Def(){
   const open=S.a2DefOpen!==false;
   return `<div class="a2def"><button class="a2def-h" data-a2def-toggle>${open?"▾":"▸"} A2基準とは？</button>${open?`<div class="a2def-b"><p>${esc(A2_DEF_LEAD)}</p><ul>${A2_DEF_ITEMS.map(x=>`<li><span class="a2box">☐</span>${esc(x)}</li>`).join("")}</ul></div>`:""}</div>`;
@@ -1619,7 +1634,7 @@ function renderBody(){
 }
 function captureFocus(){
   const a=document.activeElement; if(!a || a===document.body || !document.getElementById("app").contains(a)) return null;
-  const attrs=["data-id","data-field","data-draft","id","data-na-input","data-ov-q","data-mem-name","data-master","data-alert","data-qbox","data-qboxr","data-sev","data-sev-f","data-evd","data-evd-f"];
+  const attrs=["data-id","data-field","data-draft","id","data-na-input","data-ov-q","data-mem-name","data-master","data-alert","data-qbox","data-qboxr","data-sev","data-sev-f","data-evd","data-evd-f","data-pf-note"];
   const sel=attrs.filter(k=>a.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(a.getAttribute(k))}"]`).join("");
   if(!sel) return null;
   let s=null,e=null; try{ s=a.selectionStart; e=a.selectionEnd; }catch(x){}
@@ -1825,6 +1840,9 @@ function bindApp(){
   $$("[data-sev]",app).forEach(el=>{ const save=()=>{ const c=curStu(); if(!c) return; const l=eventsOf(c); const i=Number(el.dataset.sev), f=el.dataset.sevF; if(!l[i]) return; if(String(l[i][f]||"")===el.value) return; l[i][f]=el.value;
       if(f==="event"){ const d=eventDefByName(el.value); if(d&&d.date) l[i].date=d.date; } saveEvents(c.id,l); };
     el.addEventListener("change",save); if(el.tagName==="TEXTAREA") el.addEventListener("blur",save); });
+  $$("[data-a2chk]",app).forEach(el=>el.onchange=()=>{ const c=curStu(); if(!c) return; const set=new Set(a2Checked(c)); const it=A2_DEF_ITEMS[Number(el.dataset.a2chk)]; if(el.checked) set.add(it); else set.delete(it); savePatch(c.id,{a2Checks:A2_DEF_ITEMS.filter(x=>set.has(x))}); });
+  const pfn=app.querySelector("[data-pf-note]"); if(pfn){ const sv=()=>{ const c=curStu(); if(!c) return; if((c.portfolioNote||"")===pfn.value) return; savePatch(c.id,{portfolioNote:pfn.value}); }; pfn.addEventListener("blur",sv); pfn.addEventListener("change",sv); }
+  const a2d=app.querySelector("[data-a2-date]"); if(a2d) a2d.onclick=()=>{ const c=curStu(); if(!c) return; saveField(c.id,"a2",todayStr()); };
   const sad=app.querySelector("[data-sev-add]"); if(sad) sad.onclick=()=>{ const c=curStu(); if(!c) return; const l=eventsOf(c); l.push({event:"",date:"",status:"参加",action:"",feedback:"",feedbackUrl:""}); saveEvents(c.id,l); };
   $$("[data-sev-rm]",app).forEach(b=>b.onclick=()=>{ const c=curStu(); if(!c) return; const l=eventsOf(c); l.splice(Number(b.dataset.sevRm),1); saveEvents(c.id,l); });
   if(S.studentId && !app.querySelector("[data-student-bg]")) S.studentId=null;
