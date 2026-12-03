@@ -1335,7 +1335,7 @@ const KPIS=[
   {k:"apo",  l:"新規面談数",  d:(c,p,t)=>inPeriod(c.interview1,p)?[["面談1回目",c.interview1]]:[]},
   {k:"done", l:"面談実施数",  d:(c,p,t)=>[["interview1","面談1回目"],["interview2","面談2回目"],["interview3","面談3回目"]].filter(([x])=>inPeriod(c[x],p)&&c[x]<=t).map(([x,l])=>[l,c[x]])},
   {k:"touch",l:"有効接点数",  sub:"A2基準", d:(c,p,t)=>inPeriod(c.a2,p)?[["①A2基準達成",c.a2]]:[]},
-  {k:"trial",l:"無料体験数",  sub:"提案数＆モノポリー", d:(c,p,t)=>{ const r=[]; if(inPeriod(c.proposalDate,p)) r.push(["④提案日"+(c.proposal?"（"+c.proposal+"）":""),c.proposalDate]); if(inPeriod(c.participationDate,p)) r.push(["⑤参加日（モノポリー）",c.participationDate]); return r; }},
+  {k:"trial",l:"無料体験数",  sub:"提案数＆モノポリー", d:(c,p,t)=>{ const r=[]; if(["Arxcs","Arxcs→モノポリー"].includes(String(c.proposal||"").trim()) && inPeriod(c.proposalDate,p)) r.push(["④提案日（"+c.proposal+"）",c.proposalDate]); if(inPeriod(c.participationDate,p)) r.push(["⑤参加日（モノポリー）",c.participationDate]); return r; }},
   {k:"enr",  l:"入会数",      d:(c,p,t)=>inPeriod(c.enrolled,p)?[["⑥入会",c.enrolled]]:[]},
 ];
 KPIS.forEach(x=>{ x.one=x.k!=="done"; x.f=(c,p,t)=>{ const r=x.d(c,p,t); return x.one?(r.length?1:0):r.length; }; });
@@ -1422,7 +1422,7 @@ function renderKpi(forWho, p, today){
     <div class="kpi-cards">${cards}</div>${renderA2Def()}${renderKpiDrill(allC,today)}
     <div class="kpi-tables"><div><div class="dsub first" style="display:flex;gap:6px;align-items:center">担当者別<button class="chip${mode==="period"?" active":""}" data-kpi-mode="period">${p.ym?periodLabel(p):"全期間"}</button><button class="chip${mode==="total"?" active":""}" data-kpi-mode="total">通算</button><span class="note">行を押すとその人の数字に切り替わります</span></div><div class="scrollx">${memTable}</div></div>
     <div><div class="dsub first">月別の推移（${esc(whoLabel)}）</div><div class="scrollx">${monTable}</div></div></div>
-    <p class="note" style="margin:8px 0 0">新規面談数＝面談1回目の日付がその期間の人数（予定を含む）／面談実施数＝面談1〜3回目のうち実施済みの回数／有効接点数＝①A2基準達成の人数／無料体験数＝④提案日または⑤参加日（モノポリー）がその期間の人数／入会数＝⑥入会の人数</p></section>`;
+    <p class="note" style="margin:8px 0 0">新規面談数＝面談1回目の日付がその期間の人数（予定を含む）／面談実施数＝面談1〜3回目のうち実施済みの回数／有効接点数＝①A2基準達成の人数／無料体験数＝③提案が「Arxcs」「Arxcs→モノポリー」で④提案日がその期間の人、または⑤参加日（モノポリー）がその期間の人の人数／入会数＝⑥入会の人数</p></section>`;
 }
 function renderDash(forWho, label){
   const now=new Date(), today=ymd(now), p=S.dashPeriod;
