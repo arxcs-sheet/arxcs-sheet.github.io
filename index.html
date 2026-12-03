@@ -191,6 +191,10 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .a2grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.a2item{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 10px;cursor:pointer;font:inherit;font-size:12px}.a2item b{font-size:20px;min-width:28px;color:#6d28d9}.a2item.on{border-color:#7c3aed;background:#f5f3ff;box-shadow:inset 0 0 0 1px #7c3aed}
 .a2tag{display:inline-block;background:#f3f4f6;border-radius:999px;padding:1px 8px;font-size:11px;margin:1px 0;color:#374151}.a2tag.hit{background:#ede9fe;color:#5b21b6;font-weight:700}
 .pf-links{display:grid;gap:6px;margin-bottom:8px}.pf-links label{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;font-size:13px}.pf-links label>*:last-child{display:flex;gap:4px;width:100%;min-width:0}.pf-links input.cell{flex:1;width:100%;min-width:0}
+.pline-iaa{min-width:230px;max-width:250px}.pline-iaa .pl1{min-width:0}.pline-iaa .pl1 .pn{flex:none}.pline-iaa .pl1 .pf{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-act{display:flex;align-items:center;gap:5px;margin-top:4px;flex-wrap:nowrap;min-height:20px}.pl-act .badge{font-size:9px;padding:1px 6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.pl-act .pf-btn{margin-left:0;padding:1px 9px;line-height:16px}.a2chip{display:inline-block;background:#ede9fe;color:#5b21b6;border-radius:999px;padding:1px 8px;font-size:10px;font-weight:800;line-height:16px;white-space:nowrap}
+@media (max-width:760px){ .pline-iaa{min-width:150px;max-width:170px} .pline-iaa .pl1{flex-direction:row;align-items:baseline} .pl-act{flex-wrap:wrap} }
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -498,9 +502,13 @@ const pill = st => st ? `<span class="pill s-${esc(st)}">${esc(st)}</span>` : `<
 // IAA用：名前・ふりがなを横1行、大学などをその下に1行（はみ出す分は「…」）
 function profileLine(c, opt){
   const meta=[c.university,c.gradYear,c.club].filter(Boolean).join("・");
+  const nameRow=`<div class="pl1"><span class="pn" data-open-student="${c.id}" title="学生情報・ログを開く">${esc(nameOf(c)||"（名前未入力）")}</span>${fullFuri(c)?`<span class="pf" title="${esc(fullFuri(c))}">${esc(fullFuri(c))}</span>`:""}</div>`;
+  const metaRow=meta?`<div class="pm" title="${esc(meta)}">${esc(meta)}</div>`:"";
+  if(!(opt&&opt.pf)) return `<div class="pline">${nameRow}${metaRow}</div>`;
+  // IAA用：名前・ふりがな／大学・学年・部活／［ポートフォリオ］［A2 n/10］［重複］ の3段で、どの行も同じ位置にそろえる
   const n=a2Checked(c).length;
-  const pf=opt&&opt.pf?`<button class="pf-btn${n?" has":""}" data-open-student="${c.id}" title="ポートフォリオ（メモ・A2基準チェック）を開く">ポートフォリオ${n?`<b>A2 ${n}</b>`:""}</button>`:"";
-  return `<div class="pline"><div class="pl1"><span class="pn" data-open-student="${c.id}" title="学生情報・ログを開く">${esc(nameOf(c)||"（名前未入力）")}</span>${fullFuri(c)?`<span class="pf">${esc(fullFuri(c))}</span>`:""}${pf}</div>${meta?`<div class="pm" title="${esc(meta)}">${esc(meta)}</div>`:""}</div>`;
+  const act=`<div class="pl-act"><button class="pf-btn" data-open-student="${c.id}" title="ポートフォリオ（メモ・A2基準チェック・原稿・議事録）を開く">ポートフォリオ</button>${n?`<span class="a2chip" title="A2基準のチェック ${n}項目">A2 ${n}/${A2_DEF_ITEMS.length}</span>`:""}${opt.dup||""}</div>`;
+  return `<div class="pline pline-iaa">${nameRow}${metaRow}${act}</div>`;
 }
 function progressLine(c, st){ return `<div class="prog">${pill(st)}<span class="pd">${md(latestActionDate(c))||"—"}</span></div>`; }
 function profileCell(c){
@@ -1031,7 +1039,7 @@ const STEP_LIST_FIELDS=["interview1","interview2","interview3","a2","dml","propo
 function renderMtgList(list){
   const info=dupInfo(S.candidates);
   const rows=list.map((c,i)=>{ const st=computeStatus(c);
-    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c,{pf:true})}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
+    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c,{pf:true,dup:dupBadge(info,c.id)})}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
       ${STEP_LIST_FIELDS.map(f=>`<td class="step-cell${c[f]?" filled":""}" style="--c:var(--s-${f})">${f==="proposal"?cell(c.id,f,c[f],"text","w-s","propList"):cell(c.id,f,c[f],"date")}</td>`).join("")}
       <td class="prop-cell">${proposalCell(c)}</td>
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
@@ -1070,7 +1078,7 @@ function renderHistory(c){
 function renderMtgStep(list){
   const info=dupInfo(S.candidates);
   const rows=list.map((c,i)=>{ const st=computeStatus(c);
-    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c,{pf:true})}${dupBadge(info,c.id)?`<div class="pdup">${dupBadge(info,c.id)}</div>`:""}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
+    return `<tr class="row-${esc(st)}${info[c.id]?" dup-row":""}" data-row="${c.id}"><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c,{pf:true,dup:dupBadge(info,c.id)})}</td><td>${progressLine(c,st)}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
     <td style="min-width:420px">${renderNA(c)}<div class="na-history">${renderHistory(c)}</div></td>
     <td class="prop-cell">${proposalCell(c)}</td>
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
