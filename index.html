@@ -185,6 +185,11 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .pf-a2{border:1px solid #ddd6fe;background:#faf8ff;border-radius:12px;padding:10px 12px}.pf-a2-h{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;margin-bottom:6px}.pf-cnt{margin-left:auto;font-weight:800;font-size:12px;color:var(--sub)}.pf-cnt.ok{color:#6d28d9}
 .pf-a2-list{display:grid;gap:3px}.pf-chk{display:flex;gap:6px;align-items:flex-start;font-size:13px;cursor:pointer}.pf-chk input{margin-top:3px;accent-color:#7c3aed}
 .pf-note{display:flex;flex-direction:column;gap:6px}.pf-note textarea{min-height:230px;resize:vertical;font:inherit;line-height:1.6}
+.nt-bell{position:relative;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;cursor:pointer;font-size:15px;margin-right:6px}.nt-bell b{margin-left:4px;background:#dc2626;color:#fff;border-radius:999px;padding:0 7px;font-size:11px}.nt-bell.on{border-color:#fca5a5}
+.nt-panel{position:fixed;top:60px;right:16px;width:min(460px,calc(100vw - 32px));max-height:70vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,.18);padding:12px 14px;z-index:60}
+.nt-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}.nt-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}.nt-main{display:flex;flex-direction:column;gap:2px;font-size:13px}.nt-act{display:flex;gap:4px;flex:none}.nt-bad{color:#dc2626}
+.a2grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.a2item{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 10px;cursor:pointer;font:inherit;font-size:12px}.a2item b{font-size:20px;min-width:28px;color:#6d28d9}.a2item.on{border-color:#7c3aed;background:#f5f3ff;box-shadow:inset 0 0 0 1px #7c3aed}
+.a2tag{display:inline-block;background:#f3f4f6;border-radius:999px;padding:1px 8px;font-size:11px;margin:1px 0;color:#374151}.a2tag.hit{background:#ede9fe;color:#5b21b6;font-weight:700}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -661,7 +666,7 @@ async function bindSelf(memberId, email){
 function renderTop(){
   const tabs=TABS.filter(t=>!t.admin || S.isAdmin);
   return `<div class="topbar"><div class="topbar-brand">${LOGO(24)}<div class="app-title brand-font">Arxcs<span> 個人シートアプリ</span></div></div>
-    <div class="topbar-user"><span class="member-pill">${S.actingAs?"代理表示中：":"担当："}${esc(memberName(S.me))}</span>${S.actingAs?`<button class="btn" id="backToSelf">自分のシートに戻る</button>`:`<button class="btn" id="logoutBtn" title="${esc(S.email||"")}">ログアウト</button>`}<button class="nav-menu-btn" id="navMenuBtn" aria-label="メニュー">☰</button></div></div>
+    <div class="topbar-user">${notifyCfg().enabled&&S.me&&S.me!=="__admin__"?(()=>{ const n=myOverdue().length; return `<button class="nt-bell${n?" on":""}" id="ntBell" title="記入漏れの通知">🔔${n?`<b>${n}</b>`:""}</button>`; })():""}<span class="member-pill">${S.actingAs?"代理表示中：":"担当："}${esc(memberName(S.me))}</span>${S.actingAs?`<button class="btn" id="backToSelf">自分のシートに戻る</button>`:`<button class="btn" id="logoutBtn" title="${esc(S.email||"")}">ログアウト</button>`}<button class="nav-menu-btn" id="navMenuBtn" aria-label="メニュー">☰</button></div></div>
     <nav class="tab-nav${S.navOpen?" open":""}">${tabs.map(t=>{ const n=t.id==="sched"?mine().filter(c=>c.schedStatus).length:t.id==="mag"?mine().filter(c=>isMag(c)&&magStatus(c)!=="投稿完了").length:0; return `<button class="tab-link${S.tab===t.id?" active":""}" data-tab="${t.id}">${t.label}${n?`<span class="tab-count">${n}</span>`:""}</button>`; }).join("")}</nav>`;
 }
 
@@ -832,6 +837,16 @@ async function addBlankMag(){
     await ref.set(data);
   }catch(e){ writeFailed(e); }
   S.addingRow=false;
+}
+// アプリを開いたとき（1日1回）に、記入漏れがあれば知らせる（アプリ内のお知らせ＋許可されていればブラウザ通知）
+function maybeBrowserNotify(){
+  if(S.ntShown || S.dbState!=="ready" || !S.me || S.me==="__admin__" || !S.candidates.length) return;
+  const cfg=notifyCfg(); if(!cfg.enabled) return;
+  const key="arxcs_nt_"+S.me, today=todayStr(); if(LS.get(key)===today){ S.ntShown=true; return; }
+  const l=myOverdue(); S.ntShown=true; if(!l.length) return;
+  LS.set(key,today);
+  toast(`記入漏れが${l.length}件あります（右上の🔔から確認できます）`,6000);
+  try{ if(cfg.browser && "Notification" in window && Notification.permission==="granted"){ const n=new Notification("Arxcs 個人シート：記入漏れ "+l.length+"件",{body:l.slice(0,3).map(x=>`${nameOf(x.c)}（面談から${x.o.d}日）`).join("、")+(l.length>3?" ほか":""),icon:"icon-192.png",tag:"arxcs-overdue"}); n.onclick=()=>{ window.focus(); S.ntOpen=true; render(true); }; } }catch(e){}
 }
 async function addBlankLead(){
   if(!S.db || S.addingRow) return;
@@ -1316,6 +1331,33 @@ KPIS.forEach(x=>{ x.one=x.k!=="done"; x.f=(c,p,t)=>{ const r=x.d(c,p,t); return 
 // A2基準の定義（ダッシュボードに表示）
 const A2_DEF_LEAD="面談学生が以下の課題を一つ以上認識している状態。";
 const A2_DEF_ITEMS=["実際に売上はあるが、これ以上伸ばせない。","将来起業・独立するために学びが必要。","実践（アウトプット）が足りないこと。","経営に興味がある。","将来のお金についての知識が必要。","競技を続けるなら稼ぐ知識が必要。","部活だけの4年間への危機感がある。","競技引退後のビジョンがないこと。","関わっている人脈が狭いこと。","ただレールに乗った就活に違和感がある。"];
+/* ================== 記入漏れの通知 ==================
+   面談日（面談1〜3回目の一番新しい日付）から「通知までの日数」以上たっても、その後の進捗
+   （次の面談・①A2・②DML・③提案・④提案日・⑤参加・⑥入会・⑦見送り）が入っていない人を、担当者に知らせる。
+   設定（masters.notify）：enabled・days・adminSummary。「確認済み」にした人は、その面談日については出さない（c.notifyAck＝面談日） */
+const NOTIFY_DEF={enabled:true, days:1, adminSummary:true, browser:true};
+const notifyCfg = () => ({...NOTIFY_DEF, ...(M().notify||{})});
+function overdueInfo(c, t){
+  const cfg=notifyCfg(); t=t||todayStr();
+  if(c.deleted || !nameOf(c)) return null;
+  const iv=["interview1","interview2","interview3"].map(f=>c[f]).filter(isDate).sort(); if(!iv.length) return null;
+  const last=iv[iv.length-1]; if(last>t) return null;
+  if(["a2","dml","proposal","proposalDate","participationDate","enrolled","declined"].some(f=>String(c[f]||"").trim())) return null;
+  const d=diffDays(last,t); if(d<cfg.days) return null;
+  if(c.notifyAck===last) return null;
+  return {last, d, n:iv.length};
+}
+const myOverdue = () => notifyCfg().enabled ? mine().map(c=>({c,o:overdueInfo(c)})).filter(x=>x.o).sort((a,b)=>b.o.d-a.o.d) : [];
+const allOverdue = () => notifyCfg().enabled ? S.candidates.filter(c=>!hiddenOwner(c.ownerUid)).map(c=>({c,o:overdueInfo(c)})).filter(x=>x.o).sort((a,b)=>b.o.d-a.o.d) : [];
+function renderNotifyPanel(){
+  const l=myOverdue();
+  const rows=l.map(({c,o})=>`<div class="nt-row"><div class="nt-main"><span class="pn" data-open-student="${c.id}">${esc(nameOf(c))}</span><span class="note">面談${o.n}回目（${esc(md(o.last))}）から <b class="${o.d>=7?"nt-bad":""}">${o.d}日</b> 進捗の記入がありません</span></div>
+    <div class="nt-act"><button class="btn sm primary" data-goto="${c.id}" data-nt-close>記入する</button><button class="btn sm" data-nt-ack="${c.id}" data-nt-last="${esc(o.last)}" title="この面談日については通知しない">確認済み</button></div></div>`).join("")
+    || `<div class="note" style="padding:10px 0">記入漏れはありません 🎉</div>`;
+  const perm=("Notification" in window)?Notification.permission:"unsupported";
+  return `<div class="nt-panel"><div class="nt-head"><b>記入漏れの通知</b><span class="note">面談日から${notifyCfg().days}日以上、進捗の記入がない人</span><button class="btn sm" data-nt-close style="margin-left:auto">閉じる</button></div>${rows}
+    ${perm==="default"&&notifyCfg().browser?`<div class="note" style="margin-top:8px">アプリを開いたときにパソコン・スマホの通知でも知らせることができます。<button class="btn sm" id="ntPerm">ブラウザ通知をオンにする</button></div>`:""}</div>`;
+}
 const a2Checked = c => Array.isArray(c.a2Checks) ? c.a2Checks.filter(x=>A2_DEF_ITEMS.includes(x)) : [];
 function renderA2Def(){
   const open=S.a2DefOpen!==false;
@@ -1460,14 +1502,18 @@ function renderDash(forWho, label){
 /* ================== 画面：管理 ================== */
 function renderAdmin(){
   const sec=S.adminSection;
-  const subs=[["dash","全体ダッシュボード"],["members","メンバー"],["events","イベント"],["masters","マスタ"],["alert","アラート日数"],["invite","招待・アカウント"],["orig","元アプリ連携"],["import","データ移行"]];
+  const subs=[["dash","全体ダッシュボード"],["members","メンバー"],["a2list","A2基準一覧"],["notify","通知"],["events","イベント"],["masters","マスタ"],["alert","アラート日数"],["invite","招待・アカウント"],["orig","元アプリ連携"],["import","データ移行"]];
   let body="";
   if(sec==="import") body=renderImport();
   else if(sec==="orig") body=renderOrigSync();
   else if(sec==="events") body=renderEventAdmin();
+  else if(sec==="a2list") body=renderA2Admin();
+  else if(sec==="notify") body=renderNotifyAdmin();
   else if(sec==="invite") body=renderInvites();
   else if(sec==="dash"){ const who=S.adminDashWho;
-    body=`<div class="toolbar"><label class="filter">担当者<select id="adminDashWho"><option value="">全員</option>${shownMembers().map(m=>`<option value="${esc(m.id)}"${who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label></div>`+renderDash(who||null, who?memberName(who)+"さんの数字":"全員の数字"); }
+    const ao=notifyCfg().enabled&&notifyCfg().adminSummary?allOverdue():[];
+    const ntSum=ao.length?`<section class="dcard" style="margin-bottom:12px;border-color:#fecaca"><b>記入漏れ ${ao.length}件</b> <span class="note">（面談日から${notifyCfg().days}日以上、進捗の記入なし）</span> ${(()=>{ const byM={}; ao.forEach(x=>byM[x.c.ownerUid]=(byM[x.c.ownerUid]||0)+1); return shownMembers().filter(m=>byM[m.id]).map(m=>`<span class="evchip on">${esc(m.name)} ${byM[m.id]}</span>`).join(" "); })()} <button class="btn sm" data-admin-sec="notify">一覧を見る</button></section>`:"";
+    body=ntSum+`<div class="toolbar"><label class="filter">担当者<select id="adminDashWho"><option value="">全員</option>${shownMembers().map(m=>`<option value="${esc(m.id)}"${who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label></div>`+renderDash(who||null, who?memberName(who)+"さんの数字":"全員の数字"); }
   else if(sec==="members"){
     const byOrder=(a,b)=>(a.order??0)-(b.order??0);
     const shownM=(S.members||[]).filter(m=>!m.hidden).sort(byOrder), hiddenM=(S.members||[]).filter(m=>m.hidden).sort(byOrder);
@@ -1540,6 +1586,43 @@ async function saveEventAdmin(){
     S.evDraft=null; toast(`イベントを保存しました${changed?`（参加データ ${changed}人分の名前を変更）`:""}`);
   }catch(e){ writeFailed(e); }
   S.evSaving=false; render(true);
+}
+/* ================== 管理：A2基準一覧（どの項目にチェックが付いているかで絞り込み） ================== */
+function renderA2Admin(){
+  const f=S.a2f=S.a2f||{items:[],mode:"any",who:""};
+  const base=S.candidates.filter(c=>nameOf(c)&&!hiddenOwner(c.ownerUid)&&(!f.who||c.ownerUid===f.who));
+  const withAny=base.filter(c=>a2Checked(c).length);
+  const cnt=x=>withAny.filter(c=>a2Checked(c).includes(x)).length;
+  const sel=f.items;
+  const list=(sel.length? withAny.filter(c=>{ const h=a2Checked(c); return f.mode==="all"?sel.every(x=>h.includes(x)):sel.some(x=>h.includes(x)); }) : withAny)
+    .sort((a,b)=>a2Checked(b).length-a2Checked(a).length || (b.a2||"").localeCompare(a.a2||""));
+  const rows=list.map(c=>`<tr class="clickable" data-open-student="${c.id}" title="ポートフォリオを開く"><td style="min-width:170px">${profileLine(c)}</td><td style="white-space:nowrap;font-weight:700">${esc(ownerOf(c))}</td>
+    <td class="num"><b>${a2Checked(c).length}</b></td><td>${a2Checked(c).map(x=>`<span class="a2tag${sel.includes(x)?" hit":""}">${esc(x.replace(/。$/,""))}</span>`).join(" ")}</td><td style="white-space:nowrap">${c.a2?esc(slash(c.a2)):'<span class="note">未入力</span>'}</td><td>${pill(computeStatus(c))}</td></tr>`).join("")
+    || `<tr class="empty-row"><td colspan="6">${withAny.length?"条件に合う人はいません":"まだA2基準のチェックが付いた人はいません（IAAの「ポートフォリオ」からチェックできます）"}</td></tr>`;
+  return `<section class="dcard"><h3 style="margin-top:0">A2基準一覧</h3>
+    <p class="note">IAAの「ポートフォリオ」でチェックした項目ごとの人数です。項目を押すと、その項目にチェックが付いている人だけを表示します（複数選べます）。</p>
+    <div class="toolbar" style="margin-bottom:8px"><label class="filter">担当者<select id="a2fWho"><option value="">全員</option>${shownMembers().filter(m=>m.id!=="unassigned").map(m=>`<option value="${esc(m.id)}"${f.who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
+      <span class="note">複数選んだとき：</span><button class="chip${f.mode!=="all"?" active":""}" data-a2f-mode="any">どれかに当てはまる</button><button class="chip${f.mode==="all"?" active":""}" data-a2f-mode="all">すべてに当てはまる</button>
+      ${sel.length?`<button class="btn sm" data-a2f-clear>選択を解除</button>`:""}<span class="count">チェックありの人 ${withAny.length}人</span></div>
+    <div class="a2grid">${A2_DEF_ITEMS.map((x,i)=>`<button class="a2item${sel.includes(x)?" on":""}" data-a2f="${i}"><b>${cnt(x)}</b><span>${esc(x)}</span></button>`).join("")}</div>
+    <div class="scrollx" style="margin-top:12px"><table class="t"><tr><th>名前</th><th>担当者</th><th>項目数</th><th>チェックした項目</th><th>①A2基準達成</th><th>進捗</th></tr>${rows}</table></div></section>`;
+}
+/* ================== 管理：通知の設定と、全員分の記入漏れ ================== */
+function renderNotifyAdmin(){
+  const cfg=notifyCfg(); const all=allOverdue();
+  const byM={}; all.forEach(x=>{ byM[x.c.ownerUid]=(byM[x.c.ownerUid]||0)+1; });
+  const rows=all.map(({c,o})=>`<tr><td><span class="pn" data-open-student="${c.id}">${esc(nameOf(c))}</span></td><td style="white-space:nowrap;font-weight:700">${esc(ownerOf(c))}</td><td>面談${o.n}回目（${esc(slash(o.last))}）</td><td class="num"><b class="${o.d>=7?"nt-bad":""}">${o.d}日</b></td><td>${pill(computeStatus(c))}</td></tr>`).join("")
+    || `<tr class="empty-row"><td colspan="5">記入漏れはありません</td></tr>`;
+  return `<div class="admin-grid"><section class="dcard"><h3 style="margin-top:0">通知の設定</h3>
+      <label class="pf-chk" style="margin:6px 0"><input type="checkbox" id="ntEnabled"${cfg.enabled?" checked":""}/> 記入漏れの通知を使う</label>
+      <div class="mini-row" style="margin:8px 0"><span>面談日から何日たったら通知するか</span><span><input class="inp" type="number" min="0" max="60" id="ntDays" value="${cfg.days}" style="width:80px"/> 日</span></div>
+      <label class="pf-chk" style="margin:6px 0"><input type="checkbox" id="ntBrowser"${cfg.browser?" checked":""}/> ブラウザ通知も使う（各自が許可した端末で、アプリを開いたときに1日1回）</label>
+      <label class="pf-chk" style="margin:6px 0"><input type="checkbox" id="ntAdmin"${cfg.adminSummary?" checked":""}/> 管理者のダッシュボードに全員分の記入漏れを表示</label>
+      <button class="btn primary" id="ntSave" style="margin-top:8px">保存</button>
+      <p class="note" style="margin-top:10px">対象：面談1〜3回目の一番新しい日付から上の日数がたっても、その後の進捗（次の面談・①A2・②DML・③提案・④提案日・⑤参加・⑥入会・⑦見送り）が入っていない人。<br>担当者には、右上の🔔に件数が出て、アプリを開いたときにお知らせが表示されます。担当者が「確認済み」にすると、その面談日については出なくなります（次の面談日が入るとまた対象になります）。</p></section>
+    <section class="dcard"><h3 style="margin-top:0">今の記入漏れ（全員 ${all.length}件）</h3>
+      <div class="evchips" style="margin-bottom:8px">${shownMembers().filter(m=>byM[m.id]).map(m=>`<span class="evchip on">${esc(m.name)} ${byM[m.id]}</span>`).join("")||'<span class="note">なし</span>'}</div>
+      <div class="scrollx" style="max-height:460px;overflow:auto"><table class="t"><tr><th>名前</th><th>担当者</th><th>最後の面談</th><th>経過</th><th>進捗</th></tr>${rows}</table></div></section></div>`;
 }
 async function saveMasters(patch){
   if(!S.isAdmin) return;
@@ -1657,7 +1740,7 @@ function render(force){
 
     (S.stale?`<div class="banner">データの最新状態を確認できていません。通信状態をご確認ください。</div>`:"")+
 
-    renderBody()+`</div><div class="watermark">Arxcs</div>`+(S.studentId?renderStudent():"");
+    renderBody()+`</div><div class="watermark">Arxcs</div>`+(S.studentId?renderStudent():"")+(S.ntOpen?renderNotifyPanel():"");
   bindApp();
   if(S.lastTab===S.tab){ app.querySelectorAll(".scrollx").forEach((el,i)=>{ if(scrolls[i]){ el.scrollLeft=scrolls[i][0]; el.scrollTop=scrolls[i][1]; } }); window.scrollTo(0,wy); }
   else window.scrollTo(0,0);
@@ -1832,6 +1915,13 @@ function bindApp(){
       LS.set("arxcs_tab",S.tab); render(true); };
     el.onclick=go; el.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); go(); } }; });
 
+  // 記入漏れの通知
+  const ntb=document.getElementById("ntBell"); if(ntb) ntb.onclick=()=>{ S.ntOpen=!S.ntOpen; render(true); };
+  $$("[data-nt-close]",app).forEach(b=>b.addEventListener("click",()=>{ S.ntOpen=false; if(!b.dataset.goto) render(true); }));
+  $$("[data-nt-ack]",app).forEach(b=>b.onclick=()=>{ savePatch(b.dataset.ntAck,{notifyAck:b.dataset.ntLast}); });
+  const ntp=document.getElementById("ntPerm"); if(ntp) ntp.onclick=async()=>{ try{ const r=await Notification.requestPermission(); if(r==="granted"){ toast("ブラウザ通知をオンにしました"); S.ntShown=false; maybeBrowserNotify(); } render(true); }catch(e){} };
+  maybeBrowserNotify();
+
   // 学生情報（ログ）
   $$("[data-open-student]",app).forEach(el=>el.addEventListener("click",e=>{ e.preventDefault(); e.stopPropagation(); S.studentId=el.dataset.openStudent; render(true); }));
   const sbg=app.querySelector("[data-student-bg]"); if(sbg){ let down=false; sbg.addEventListener("mousedown",e=>{ down=e.target===sbg; }); sbg.addEventListener("click",e=>{ if(down&&e.target===sbg){ S.studentId=null; render(true); } down=false; }); }
@@ -1898,6 +1988,12 @@ function bindApp(){
   const eda=document.getElementById("evdAdd"); if(eda) eda.onclick=()=>{ (S.evDraft=S.evDraft||eventDefs().map(e=>({...e,orig:e.name}))).push({id:"",name:"",date:"",place:"",active:true,orig:""}); render(true); const l=app.querySelectorAll('[data-evd-f="name"]'); if(l.length) l[l.length-1].focus(); };
   const eds=document.getElementById("evdSave"); if(eds) eds.onclick=saveEventAdmin;
   const edr=document.getElementById("evdReset"); if(edr) edr.onclick=()=>{ S.evDraft=null; render(true); };
+  $$("[data-a2f]",app).forEach(b=>b.onclick=()=>{ const f=S.a2f; const x=A2_DEF_ITEMS[Number(b.dataset.a2f)]; f.items=f.items.includes(x)?f.items.filter(y=>y!==x):[...f.items,x]; render(true); });
+  $$("[data-a2f-mode]",app).forEach(b=>b.onclick=()=>{ S.a2f.mode=b.dataset.a2fMode; render(true); });
+  const a2c=app.querySelector("[data-a2f-clear]"); if(a2c) a2c.onclick=()=>{ S.a2f.items=[]; render(true); };
+  const a2w=document.getElementById("a2fWho"); if(a2w) a2w.onchange=()=>{ S.a2f.who=a2w.value; render(true); };
+  const nts=document.getElementById("ntSave"); if(nts) nts.onclick=async()=>{ const days=Math.max(0,Math.min(60,Number(document.getElementById("ntDays").value)||0));
+    await saveMasters({notify:{enabled:document.getElementById("ntEnabled").checked, days, browser:document.getElementById("ntBrowser").checked, adminSummary:document.getElementById("ntAdmin").checked}}); toast("通知の設定を保存しました"); };
   const smb=document.getElementById("saveMasters"); if(smb) smb.onclick=()=>{ const lines=k=>{ const seen=new Set(); return app.querySelector(`[data-master="${k}"]`).value.split("\n").map(s=>s.trim()).filter(s=>s&&!seen.has(s)&&seen.add(s)); };
     const unis=lines("universities").map(l=>{ const i=l.lastIndexOf(","), j=l.lastIndexOf("，"), k=Math.max(i,j); if(k<0) return {name:l,region:"未設定"}; const r=l.slice(k+1).trim(); return {name:l.slice(0,k).trim(), region:REGION_OPTIONS.includes(r)?r:"未設定"}; });
     saveMasters({universities:unis, clubs:lines("clubs"), routes:lines("routes"), gradYears:lines("gradYears"), proposals:lines("proposals")}); };
