@@ -1565,12 +1565,13 @@ function renderDash(forWho, label){
 /* ================== 画面：管理 ================== */
 function renderAdmin(){
   const sec=S.adminSection;
-  const subs=[["dash","全体ダッシュボード"],["members","メンバー"],["a2list","A2基準一覧"],["notify","通知"],["events","イベント"],["masters","マスタ"],["alert","アラート日数"],["invite","招待・アカウント"],["orig","元アプリ連携"],["import","データ移行"]];
+  const subs=[["dash","全体ダッシュボード"],["members","メンバー"],["search","全体検索"],["a2list","A2基準一覧"],["notify","通知"],["events","イベント"],["masters","マスタ"],["alert","アラート日数"],["invite","招待・アカウント"],["orig","元アプリ連携"],["import","データ移行"]];
   let body="";
   if(sec==="import") body=renderImport();
   else if(sec==="orig") body=renderOrigSync();
   else if(sec==="events") body=renderEventAdmin();
   else if(sec==="a2list") body=renderA2Admin();
+  else if(sec==="search") body=renderAdminSearch();
   else if(sec==="notify") body=renderNotifyAdmin();
   else if(sec==="invite") body=renderInvites();
   else if(sec==="dash"){ const who=S.adminDashWho;
@@ -1687,6 +1688,31 @@ function renderNotifyAdmin(){
       <div class="evchips" style="margin-bottom:8px">${shownMembers().filter(m=>byM[m.id]).map(m=>`<span class="evchip on">${esc(m.name)} ${byM[m.id]}</span>`).join("")||'<span class="note">なし</span>'}</div>
       <div class="scrollx" style="max-height:460px;overflow:auto"><table class="t"><tr><th>名前</th><th>担当者</th><th>最後の面談</th><th>経過</th><th>進捗</th></tr>${rows}</table></div></section></div>`;
 }
+/* ================== 管理：全体検索（チーム全員の見込み・IAAから検索） ================== */
+function renderAdminSearch(){
+  const f=S.admQ=S.admQ||{q:"",who:"",st:"",route:"",hidden:false,limit:200};
+  const words=String(f.q||"").toLowerCase().split(/[\s　]+/).filter(Boolean);
+  const text=c=>(qText(c, [c.portfolioNote, snsHandle(c), eventsOf(c).map(e=>e.event).join(" "), (c.mzStatus||""), a2Checked(c).join(" ")].join(" "))).toLowerCase();
+  const pool=S.candidates.filter(c=>nameOf(c) && (f.hidden || !hiddenOwner(c.ownerUid)));
+  const hit=pool.filter(c=>(!f.who||c.ownerUid===f.who)&&(!f.st||computeStatus(c)===f.st)&&(!f.route||(c.route||"")===f.route)&&words.every(w=>text(c).includes(w)))
+    .sort((a,b)=>(latestActionDate(b)||registeredDate(b)||"").localeCompare(latestActionDate(a)||registeredDate(a)||""));
+  const view=hit.slice(0,f.limit);
+  const sts=[...new Set(pool.map(computeStatus).filter(Boolean))];
+  const routes=[...new Set(pool.map(c=>c.route||"").filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"));
+  const rows=view.map(c=>`<tr class="clickable" data-open-student="${c.id}" title="学生情報・ポートフォリオを開く"><td style="min-width:170px">${profileLine(c)}</td><td style="white-space:nowrap;font-weight:700">${esc(ownerOf(c))}${hiddenOwner(c.ownerUid)?'<span class="note">（非表示）</span>':""}</td>
+    <td>${esc(c.route||"")}</td><td>${snsHandle(c)?"@"+esc(snsHandle(c)):""}</td><td>${pill(computeStatus(c))}</td><td style="white-space:nowrap">${esc(slash(latestActionDate(c))||"—")}</td><td style="white-space:nowrap">${esc(slash(registeredDate(c))||"—")}</td></tr>`).join("")
+    || `<tr class="empty-row"><td colspan="7">${words.length||f.who||f.st||f.route?"条件に合う人はいません":"検索ワードを入れるか、条件を選んでください"}</td></tr>`;
+  return `<section class="dcard"><h3 style="margin-top:0">全体検索</h3>
+    <p class="note">チーム全員の見込み顧客・IAAの中から検索できます。名前・ふりがな・大学・部活・ルート・Instagram・メモ・ポートフォリオのメモ・担当者・進捗・イベント名などで探せます（スペースで区切ると全部を含む人）。行を押すと学生情報（ポートフォリオ）が開きます。</p>
+    <div class="qbar"><input class="search" id="admQ" data-adm-q="1" value="${esc(f.q||"")}" placeholder="例：早稲田 ラクロス ／ 田中 ／ @ユーザー名" autocomplete="off"/><span class="count">${hit.length}件${hit.length>view.length?`（${view.length}件を表示）`:""}</span></div>
+    <div class="toolbar" style="margin:8px 0"><label class="filter">担当者<select id="admQWho"><option value="">全員</option>${(f.hidden?(S.members||[]):shownMembers()).filter(m=>m.id!=="unassigned").map(m=>`<option value="${esc(m.id)}"${f.who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
+      <label class="filter">進捗<select id="admQSt"><option value="">すべて</option>${sts.map(x=>`<option${f.st===x?" selected":""}>${esc(x)}</option>`).join("")}</select></label>
+      <label class="filter">ルート<select id="admQRoute"><option value="">すべて</option>${routes.map(x=>`<option${f.route===x?" selected":""}>${esc(x)}</option>`).join("")}</select></label>
+      <label class="note"><input type="checkbox" id="admQHidden"${f.hidden?" checked":""}/> 非表示のメンバーの担当も含める</label>
+      ${(f.q||f.who||f.st||f.route)?`<button class="btn sm" id="admQClear">条件をクリア</button>`:""}</div>
+    <div class="scrollx"><table class="t"><tr><th>名前</th><th>担当者</th><th>ルート</th><th>Instagram</th><th>進捗</th><th>最終アクション</th><th>登録日</th></tr>${rows}</table></div>
+    ${hit.length>view.length?`<div style="text-align:center;margin-top:10px"><button class="btn" id="admQMore">さらに200件表示</button></div>`:""}</section>`;
+}
 async function saveMasters(patch){
   if(!S.isAdmin) return;
   const next={...M(),...patch};
@@ -1780,7 +1806,7 @@ function renderBody(){
 }
 function captureFocus(){
   const a=document.activeElement; if(!a || a===document.body || !document.getElementById("app").contains(a)) return null;
-  const attrs=["data-id","data-field","data-draft","id","data-na-input","data-ov-q","data-mem-name","data-master","data-alert","data-qbox","data-qboxr","data-sev","data-sev-f","data-evd","data-evd-f","data-pf-note"];
+  const attrs=["data-id","data-field","data-draft","id","data-na-input","data-ov-q","data-mem-name","data-master","data-alert","data-qbox","data-qboxr","data-sev","data-sev-f","data-evd","data-evd-f","data-pf-note","data-adm-q"];
   const sel=attrs.filter(k=>a.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(a.getAttribute(k))}"]`).join("");
   if(!sel) return null;
   let s=null,e=null; try{ s=a.selectionStart; e=a.selectionEnd; }catch(x){}
@@ -2056,6 +2082,11 @@ function bindApp(){
   const eda=document.getElementById("evdAdd"); if(eda) eda.onclick=()=>{ (S.evDraft=S.evDraft||eventDefs().map(e=>({...e,orig:e.name}))).push({id:"",name:"",date:"",place:"",active:true,orig:""}); render(true); const l=app.querySelectorAll('[data-evd-f="name"]'); if(l.length) l[l.length-1].focus(); };
   const eds=document.getElementById("evdSave"); if(eds) eds.onclick=saveEventAdmin;
   const edr=document.getElementById("evdReset"); if(edr) edr.onclick=()=>{ S.evDraft=null; render(true); };
+  const aq=document.getElementById("admQ"); if(aq) aq.addEventListener("input",()=>{ S.admQ.q=aq.value; S.admQ.limit=200; clearTimeout(S.admQT); S.admQT=setTimeout(()=>render(true),220); });
+  [["admQWho","who"],["admQSt","st"],["admQRoute","route"]].forEach(([id,k])=>{ const el=document.getElementById(id); if(el) el.onchange=()=>{ S.admQ[k]=el.value; S.admQ.limit=200; render(true); }; });
+  const aqh=document.getElementById("admQHidden"); if(aqh) aqh.onchange=()=>{ S.admQ.hidden=aqh.checked; render(true); };
+  const aqc=document.getElementById("admQClear"); if(aqc) aqc.onclick=()=>{ S.admQ={q:"",who:"",st:"",route:"",hidden:S.admQ.hidden,limit:200}; render(true); };
+  const aqm=document.getElementById("admQMore"); if(aqm) aqm.onclick=()=>{ S.admQ.limit+=200; render(true); };
   $$("[data-a2f]",app).forEach(b=>b.onclick=()=>{ const f=S.a2f; const x=A2_DEF_ITEMS[Number(b.dataset.a2f)]; f.items=f.items.includes(x)?f.items.filter(y=>y!==x):[...f.items,x]; render(true); });
   $$("[data-a2f-mode]",app).forEach(b=>b.onclick=()=>{ S.a2f.mode=b.dataset.a2fMode; render(true); });
   const a2c=app.querySelector("[data-a2f-clear]"); if(a2c) a2c.onclick=()=>{ S.a2f.items=[]; render(true); };
