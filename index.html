@@ -178,6 +178,8 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .evchips{display:flex;flex-wrap:wrap;gap:4px}.evchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:var(--sub);cursor:pointer;font-family:inherit;white-space:nowrap}
 .evchip:hover:not([disabled]){border-color:var(--ink);color:var(--ink)}.evchip.on{background:#fef3c7;border-color:#f59e0b;color:#92400e}.evchip.on.st-申込{background:#e0f2fe;border-color:#38bdf8;color:#075985}.evchip.on.st-欠席{background:#f3f4f6;border-color:#cbd5e1;color:#6b7280}
 .prop-cell{min-width:190px}.evprop{align-items:center}.evchip.prop{background:#ccfbf1;border-color:#14b8a6;color:#0f5f58}.evchip small{margin-left:4px;font-weight:600;opacity:.8}select.cell.prop-add{min-width:120px;max-width:160px;font-size:12px;padding:3px 6px}
+.a2def{margin-top:10px;border:1px solid #ddd6fe;background:#faf8ff;border-radius:12px;padding:8px 12px}.a2def-h{border:0;background:none;font:inherit;font-weight:800;font-size:13px;color:#5b21b6;cursor:pointer;padding:2px 0}
+.a2def-b p{margin:6px 0 4px;font-size:13px;font-weight:700}.a2def-b ul{margin:0;padding:0;list-style:none;column-count:2;column-gap:28px;font-size:13px;line-height:1.75}@media(max-width:700px){.a2def-b ul{column-count:1}}.a2box{color:#7c3aed;margin-right:6px}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -357,6 +359,7 @@ const PROGRESS_OPTIONS = ["見込み","イベント","面談1回目","面談2回
 /* ================== 状態 ================== */
 const LS = { get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}} };
 const S = {
+  a2DefOpen: (()=>{ try{ return localStorage.getItem("arxcs_a2def")!=="0"; }catch(e){ return true; } })(),
   db:null, user:null, canWrite:true, isAdmin:false, dbState:"loading", stale:false,
   members:null, candidates:[], apoAll:{}, masters:null,
   me:null, uid:null, account:undefined, actingAs:null, inviteCode:null, invite:undefined, regBusy:false, accounts:[], invites:[], newInviteLink:null,
@@ -1296,6 +1299,13 @@ const KPIS=[
   {k:"enr",  l:"入会数",      d:(c,p,t)=>inPeriod(c.enrolled,p)?[["⑥入会",c.enrolled]]:[]},
 ];
 KPIS.forEach(x=>{ x.one=x.k!=="done"; x.f=(c,p,t)=>{ const r=x.d(c,p,t); return x.one?(r.length?1:0):r.length; }; });
+// A2基準の定義（ダッシュボードに表示）
+const A2_DEF_LEAD="面談学生が以下の課題を一つ以上認識している状態。";
+const A2_DEF_ITEMS=["実際に売上はあるが、これ以上伸ばせない。","将来起業・独立するために学びが必要。","実践（アウトプット）が足りないこと。","経営に興味がある。","将来のお金についての知識が必要。","競技を続けるなら稼ぐ知識が必要。","部活だけの4年間への危機感がある。","競技引退後のビジョンがないこと。","関わっている人脈が狭いこと。","ただレールに乗った就活に違和感がある。"];
+function renderA2Def(){
+  const open=S.a2DefOpen!==false;
+  return `<div class="a2def"><button class="a2def-h" data-a2def-toggle>${open?"▾":"▸"} A2基準とは？</button>${open?`<div class="a2def-b"><p>${esc(A2_DEF_LEAD)}</p><ul>${A2_DEF_ITEMS.map(x=>`<li><span class="a2box">☐</span>${esc(x)}</li>`).join("")}</ul></div>`:""}</div>`;
+}
 function kpiCount(list,p,t){ const o={}; KPIS.forEach(x=>o[x.k]=0); list.forEach(c=>KPIS.forEach(x=>o[x.k]+=x.f(c,p,t))); return o; }
 function renderKpiDrill(allC,today){
   const d=S.kpiDrill; if(!d) return "";
@@ -1341,7 +1351,7 @@ function renderKpi(forWho, p, today){
   return `<section class="dcard kpi-wrap"><div class="kpi-head"><h3 style="margin:0">主要指標（${esc(whoLabel)}・${pl}）</h3>
       <label class="filter">表示<select id="kpiWho"><option value="">全体</option>${shownMembers().filter(m=>m.id!=="unassigned"&&(m.active!==false||allC.some(c=>c.ownerUid===m.id))).map(m=>`<option value="${esc(m.id)}"${who===m.id?" selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
       <span class="note">上の「期間」で月・週を選ぶと、その期間の数字になります（全期間＝通算）</span></div>
-    <div class="kpi-cards">${cards}</div>${renderKpiDrill(allC,today)}
+    <div class="kpi-cards">${cards}</div>${renderA2Def()}${renderKpiDrill(allC,today)}
     <div class="kpi-tables"><div><div class="dsub first" style="display:flex;gap:6px;align-items:center">担当者別<button class="chip${mode==="period"?" active":""}" data-kpi-mode="period">${p.ym?periodLabel(p):"全期間"}</button><button class="chip${mode==="total"?" active":""}" data-kpi-mode="total">通算</button><span class="note">行を押すとその人の数字に切り替わります</span></div><div class="scrollx">${memTable}</div></div>
     <div><div class="dsub first">月別の推移（${esc(whoLabel)}）</div><div class="scrollx">${monTable}</div></div></div>
     <p class="note" style="margin:8px 0 0">新規面談数＝面談1回目の日付がその期間の人数（予定を含む）／面談実施数＝面談1〜3回目のうち実施済みの回数／有効接点数＝①A2基準達成の人数／無料体験数＝④提案日または⑤参加日（モノポリー）がその期間の人数／入会数＝⑥入会の人数</p></section>`;
@@ -1826,6 +1836,7 @@ function bindApp(){
   $$("[data-kpi-drill]",app).forEach(b=>b.onclick=e=>{ e.stopPropagation(); const nd={k:b.dataset.kpiDrill,who:b.dataset.kdWho,ym:b.dataset.kdYm,week:b.dataset.kdWeek};
     const same=S.kpiDrill&&["k","who","ym","week"].every(f=>String(S.kpiDrill[f]||"")===String(nd[f]||"")); S.kpiDrill=same?null:nd; render(true);
     if(!same) setTimeout(()=>{ const el=document.querySelector(".kpi-drill"); if(el) el.scrollIntoView({behavior:"smooth",block:"nearest"}); },50); });
+  const a2t=app.querySelector("[data-a2def-toggle]"); if(a2t) a2t.onclick=()=>{ S.a2DefOpen=S.a2DefOpen===false; LS.set("arxcs_a2def",S.a2DefOpen?"1":"0"); render(true); };
   const kdc=document.querySelector("[data-kpi-drill-close]"); if(kdc) kdc.onclick=()=>{ S.kpiDrill=null; render(true); };
   const dm=document.getElementById("dashMonth"); if(dm) dm.onchange=()=>{ S.dashPeriod={ym:dm.value,week:0}; render(true); };
   const dw=document.getElementById("dashWeek"); if(dw) dw.onchange=()=>{ S.dashPeriod={...S.dashPeriod,week:Number(dw.value)||0}; render(true); };
