@@ -2082,7 +2082,12 @@ function bindApp(){
   const eda=document.getElementById("evdAdd"); if(eda) eda.onclick=()=>{ (S.evDraft=S.evDraft||eventDefs().map(e=>({...e,orig:e.name}))).push({id:"",name:"",date:"",place:"",active:true,orig:""}); render(true); const l=app.querySelectorAll('[data-evd-f="name"]'); if(l.length) l[l.length-1].focus(); };
   const eds=document.getElementById("evdSave"); if(eds) eds.onclick=saveEventAdmin;
   const edr=document.getElementById("evdReset"); if(edr) edr.onclick=()=>{ S.evDraft=null; render(true); };
-  const aq=document.getElementById("admQ"); if(aq) aq.addEventListener("input",()=>{ S.admQ.q=aq.value; S.admQ.limit=200; clearTimeout(S.admQT); S.admQT=setTimeout(()=>render(true),220); });
+  // 日本語入力（変換中）は描き直さない：変換が終わってから検索する（描き直すと入力中の文字が消えてしまうため）
+  const aq=document.getElementById("admQ"); if(aq){ let composing=false;
+    const go=()=>{ S.admQ.q=aq.value; S.admQ.limit=200; clearTimeout(S.admQT); S.admQT=setTimeout(()=>{ if(!composing && document.activeElement===aq || !composing) render(true); },350); };
+    aq.addEventListener("compositionstart",()=>{ composing=true; clearTimeout(S.admQT); });
+    aq.addEventListener("compositionend",()=>{ composing=false; go(); });
+    aq.addEventListener("input",e=>{ if(composing||e.isComposing){ S.admQ.q=aq.value; return; } go(); }); }
   [["admQWho","who"],["admQSt","st"],["admQRoute","route"]].forEach(([id,k])=>{ const el=document.getElementById(id); if(el) el.onchange=()=>{ S.admQ[k]=el.value; S.admQ.limit=200; render(true); }; });
   const aqh=document.getElementById("admQHidden"); if(aqh) aqh.onchange=()=>{ S.admQ.hidden=aqh.checked; render(true); };
   const aqc=document.getElementById("admQClear"); if(aqc) aqc.onclick=()=>{ S.admQ={q:"",who:"",st:"",route:"",hidden:S.admQ.hidden,limit:200}; render(true); };
