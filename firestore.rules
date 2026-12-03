@@ -56,6 +56,13 @@ service cloud.firestore {
       allow read, write: if canUse();
     }
 
+    // ポートフォリオの共有リンク：リンク（token）を知っている人は誰でも1件だけ読める。一覧は不可。作成・更新・削除はチームのメンバーだけ
+    match /shares/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update, delete: if canUse();
+    }
+
     match /settings/{id} {
       allow read: if canUse();
       allow write: if isAdmin() && (id != 'roles' || request.resource.data.adminMembers.hasOnly(['shiromizu', 'matsuoka']));

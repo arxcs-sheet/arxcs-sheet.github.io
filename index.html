@@ -195,6 +195,11 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .pl-act{display:flex;align-items:center;gap:5px;margin-top:4px;flex-wrap:nowrap;min-height:20px}.pl-act .badge{font-size:9px;padding:1px 6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
 .pl-act .pf-btn{margin-left:0;padding:1px 10px;line-height:16px;background:#1f2937;border-color:#1f2937;color:#fff;font-weight:800;opacity:1}.pl-act .pf-btn:hover{background:#000;border-color:#000;color:#fff}tr.row-⑦見送り .pl-act .pf-btn{background:#1f2937;color:#fff}.a2chip{display:inline-block;background:#ede9fe;color:#5b21b6;border-radius:999px;padding:1px 8px;font-size:10px;font-weight:800;line-height:16px;white-space:nowrap}
 @media (max-width:760px){ .pline-iaa{min-width:150px;max-width:170px} .pline-iaa .pl1{flex-direction:row;align-items:baseline} .pl-act{flex-wrap:wrap} }
+.sh-box{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fbfcfe}.sh-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}.sh-row .inp{flex:1;min-width:220px;font-size:12px}
+.sh-wrap{max-width:760px;margin:0 auto;padding:18px 16px}.sh-top{display:flex;gap:10px;align-items:center;margin-bottom:14px}.sh-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.sh-name{font-size:22px;font-weight:900}.sh-name .pf{font-size:13px;color:var(--sub);font-weight:600}.sh-h{font-weight:900;font-size:15px;display:flex;gap:8px;align-items:baseline}
+.sh-a2{list-style:none;margin:0;padding:0;display:grid;gap:4px}.sh-a2 li{display:flex;gap:8px;font-size:14px;color:#9ca3af}.sh-a2 li.on{color:var(--ink);font-weight:700}.sh-a2 li span{color:#c4b5fd}.sh-a2 li.on span{color:#7c3aed}
+.sh-note{white-space:pre-wrap;line-height:1.7;font-size:14px;margin-top:6px}.sh-link{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -1028,6 +1033,9 @@ function renderStudent(){
         <label><b>議事録</b>${ed?linkCell(c.id,"minutes",c.minutes,"url","議事録のリンク"):(linkHref("url",c.minutes)?`<a href="${esc(linkHref("url",c.minutes))}" target="_blank" rel="noopener">開く ↗</a>`:'<span class="note">—</span>')}</label></div>
         <b>メモ（自由記入）</b><textarea class="inp" data-pf-note placeholder="面談で聞いたこと、本人の課題・目標、次に話すことなど" ${ed?"":"disabled"}>${esc(c.portfolioNote||"")}</textarea></div>
     </div>
+    <div class="sh-box"><b>共有リンク</b>${c.shareToken?`<div class="sh-row"><input class="inp" readonly value="${esc(shareUrl(c.shareToken))}" onclick="this.select()"/><button class="btn sm primary" data-copy="${esc(shareUrl(c.shareToken))}">コピー</button><a class="btn sm" href="${esc(shareUrl(c.shareToken))}" target="_blank" rel="noopener">開く</a>${ed?`<button class="btn sm" data-share-stop>共有をやめる</button>`:""}</div>
+        <div class="note">このリンクを知っている人は、ログインなしでポートフォリオ（A2基準・${c.shareMemo!==false?"メモ・感想・":""}マガジン原稿・議事録・イベント参加）を見られます（編集はできません）。内容を変えると自動で反映されます。${ed?`<label style="margin-left:8px"><input type="checkbox" data-share-memo${c.shareMemo!==false?" checked":""}/> メモ・感想も見せる</label>`:""}</div>`
+      :(ed?`<div class="sh-row"><button class="btn sm primary" data-share-create>共有リンクを作る</button><label class="note"><input type="checkbox" data-share-memo-new checked/> メモ・感想も見せる</label></div><div class="note">ログインしていない人にも、このポートフォリオを見せられるリンクを作ります（閲覧のみ）。</div>`:`<div class="note">まだ共有されていません</div>`)}</div>
     <h4>イベント参加・行動・感想</h4>
     <div class="scrollx"><table class="t sm-ev"><tr><th>イベント</th><th>参加日</th><th>状態</th><th>行動</th><th>感想（感想フォームの回答など）</th><th>感想フォーム</th><th></th></tr>${evRows}</table></div>
     ${ed?`<button class="btn sm" data-sev-add style="margin-top:6px">＋ イベント参加を追加</button>`:""}
@@ -1368,6 +1376,50 @@ function renderNotifyPanel(){
   const perm=("Notification" in window)?Notification.permission:"unsupported";
   return `<div class="nt-panel"><div class="nt-head"><b>記入漏れの通知</b><span class="note">面談日から${notifyCfg().days}日以上、進捗の記入がない人</span><button class="btn sm" data-nt-close style="margin-left:auto">閉じる</button></div>${rows}
     ${perm==="default"&&notifyCfg().browser?`<div class="note" style="margin-top:8px">アプリを開いたときにパソコン・スマホの通知でも知らせることができます。<button class="btn sm" id="ntPerm">ブラウザ通知をオンにする</button></div>`:""}</div>`;
+}
+/* ================== ポートフォリオの共有リンク ==================
+   shares/{token} に、ポートフォリオの内容を「見せてよい分だけ」コピーして置く（ログインなしで token を知っている人だけが読める）。
+   学生のデータが変わると、共有中ならコピーも自動で更新。「共有をやめる」で shares/{token} を消す */
+function shareSnapshot(c){
+  const memo=c.shareMemo!==false;
+  return { candidateId:c.id, ownerUid:c.ownerUid||"", owner:memberName(c.ownerUid)||"", name:nameOf(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"",
+    status:computeStatus(c), a2Items:A2_DEF_ITEMS, a2Lead:A2_DEF_LEAD, a2Checks:a2Checked(c), a2:c.a2||"", interview1:c.interview1||"",
+    note:memo?String(c.portfolioNote||""):"", magazineUrl:c.magazineUrl||"", minutes:c.minutes||"",
+    events:eventsOf(c).filter(e=>e.event).map(e=>({event:e.event,date:e.date||"",status:e.status||"参加",action:e.action||"",feedback:memo?(e.feedback||""):""})),
+    proposals:proposalsOf(c), includeMemo:memo, sharedAt:new Date().toISOString() };
+}
+const shareUrl = t => location.origin+location.pathname+"?share="+t;
+function shareSync(path, d){
+  const [col,id,extra]=String(path).split("/"); if(col!=="candidates"||!id||extra) return;
+  const c={...((S.cmap&&S.cmap.get(id))||S.candidates.find(x=>x.id===id)||{}), ...(d||{}), id};
+  const t=c.shareToken; if(!t) return;
+  if(c.deleted) { S.db.doc("shares/"+t).delete().catch(()=>{}); return; }
+  clearTimeout((S.shareTimers=S.shareTimers||{})[t]);
+  S.shareTimers[t]=setTimeout(()=>{ S.db.doc("shares/"+t).set(shareSnapshot(c)).catch(e=>console.warn("共有リンクの更新に失敗",e)); },800);
+}
+async function createShare(c){
+  const t=Array.from(crypto.getRandomValues(new Uint8Array(18)),b=>"abcdefghijkmnpqrstuvwxyz23456789"[b%32]).join("");
+  try{ await S.db.doc("shares/"+t).set({...shareSnapshot({...c, shareToken:t}), createdBy:S.me||"", createdAt:new Date().toISOString()}); await savePatch(c.id,{shareToken:t}); toast("共有リンクを作りました"); }
+  catch(e){ if(String(e&&e.code).includes("permission")) toast("共有リンクを作れませんでした（Firebaseの設定が必要です）",6000); else writeFailed(e); }
+}
+async function stopShare(c){
+  if(!c.shareToken) return; if(!confirm("共有リンクを無効にします。このリンクを知っている人は見られなくなります。よろしいですか？")) return;
+  try{ await S.db.doc("shares/"+c.shareToken).delete(); await savePatch(c.id,{shareToken:""}); toast("共有をやめました"); }catch(e){ writeFailed(e); }
+}
+// 共有リンクを開いた人に見せるページ（ログイン不要・閲覧のみ）
+function renderSharePage(d){
+  const lk=(u,l)=>linkHref("url",u)?`<a class="sh-link" href="${esc(linkHref("url",u))}" target="_blank" rel="noopener noreferrer">${l} ↗</a>`:"";
+  const items=(d.a2Items&&d.a2Items.length?d.a2Items:A2_DEF_ITEMS), chk=new Set(d.a2Checks||[]);
+  const meta=[d.university,d.gradYear,d.club].filter(Boolean).join("・");
+  return `<div class="sh-wrap"><div class="sh-top">${LOGO(26)}<div><div class="logo-title brand-font">Arxcs</div><div class="logo-sub">ポートフォリオ（閲覧専用）</div></div></div>
+    <div class="sh-card"><div class="sh-name">${esc(d.name||"")}${d.furigana?` <span class="pf">${esc(d.furigana)}</span>`:""}</div>${meta?`<div class="note">${esc(meta)}</div>`:""}
+      <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">${d.status?pill(d.status):""}${d.owner?`<span class="note">担当：${esc(d.owner)}</span>`:""}</div></div>
+    <div class="sh-card"><div class="sh-h">A2基準 <span class="pf-cnt${chk.size?" ok":""}">${chk.size} / ${items.length} 項目</span></div><p class="note" style="margin:2px 0 8px">${esc(d.a2Lead||A2_DEF_LEAD)}</p>
+      <ul class="sh-a2">${items.map(x=>`<li class="${chk.has(x)?"on":""}"><span>${chk.has(x)?"☑":"☐"}</span>${esc(x)}</li>`).join("")}</ul>${d.a2?`<div class="note" style="margin-top:6px">①A2基準達成：${esc(slash(d.a2))}</div>`:""}</div>
+    ${d.note?`<div class="sh-card"><div class="sh-h">メモ</div><div class="sh-note">${esc(d.note)}</div></div>`:""}
+    ${(d.magazineUrl||d.minutes)?`<div class="sh-card"><div class="sh-h">資料</div><div style="display:flex;gap:10px;flex-wrap:wrap">${lk(d.magazineUrl,"マガジン原稿")}${lk(d.minutes,"議事録")}</div></div>`:""}
+    ${(d.events&&d.events.length)?`<div class="sh-card"><div class="sh-h">イベント参加</div><div class="scrollx"><table class="t"><tr><th>イベント</th><th>参加日</th><th>状態</th><th>行動</th>${d.includeMemo?"<th>感想</th>":""}</tr>${d.events.map(e=>`<tr><td><b>${esc(e.event)}</b></td><td>${esc(slash(e.date)||"—")}</td><td>${esc(e.status||"")}</td><td>${esc(e.action||"")}</td>${d.includeMemo?`<td style="white-space:pre-wrap">${esc(e.feedback||"")}</td>`:""}</tr>`).join("")}</table></div></div>`:""}
+    <div class="note" style="text-align:center;margin:14px 0 30px">最終更新：${esc(String(d.sharedAt||"").slice(0,10).replace(/-/g,"/"))}・このページは共有リンクを知っている人だけが見られます</div></div>`;
 }
 const a2Checked = c => Array.isArray(c.a2Checks) ? c.a2Checks.filter(x=>A2_DEF_ITEMS.includes(x)) : [];
 function renderA2Def(){
@@ -1735,6 +1787,7 @@ function captureFocus(){
   const row=a.closest("[data-search]"); return {sel, s, e, inCard: !!(row && row.classList.contains("lcard"))};
 }
 function render(force){
+  if(S.shareMode) return;
   const app=document.getElementById("app");
   // 入力中に他の人の更新が届いても、打っている途中の欄が作り直されないよう、描画をフォーカスが外れるまで待つ
   if(S.importing && !force) return;
@@ -1944,6 +1997,10 @@ function bindApp(){
   $$("[data-a2chk]",app).forEach(el=>el.onchange=()=>{ const c=curStu(); if(!c) return; const set=new Set(a2Checked(c)); const it=A2_DEF_ITEMS[Number(el.dataset.a2chk)]; if(el.checked) set.add(it); else set.delete(it); savePatch(c.id,{a2Checks:A2_DEF_ITEMS.filter(x=>set.has(x))}); });
   const pfn=app.querySelector("[data-pf-note]"); if(pfn){ const sv=()=>{ const c=curStu(); if(!c) return; if((c.portfolioNote||"")===pfn.value) return; savePatch(c.id,{portfolioNote:pfn.value}); }; pfn.addEventListener("blur",sv); pfn.addEventListener("change",sv); }
   const a2d=app.querySelector("[data-a2-date]"); if(a2d) a2d.onclick=()=>{ const c=curStu(); if(!c) return; saveField(c.id,"a2",todayStr()); };
+  const shc=app.querySelector("[data-share-create]"); if(shc) shc.onclick=async()=>{ const c=curStu(); if(!c) return; const m=app.querySelector("[data-share-memo-new]"); const memo=!m||m.checked; if(c.shareMemo!==memo) await savePatch(c.id,{shareMemo:memo}); createShare({...c, shareMemo:memo}); };
+  const shs=app.querySelector("[data-share-stop]"); if(shs) shs.onclick=()=>{ const c=curStu(); if(c) stopShare(c); };
+  const shm=app.querySelector("[data-share-memo]"); if(shm) shm.onchange=()=>{ const c=curStu(); if(c) savePatch(c.id,{shareMemo:shm.checked}); };
+  $$(".student-modal [data-copy]",app).forEach(b=>b.onclick=async()=>{ try{ await navigator.clipboard.writeText(b.dataset.copy); toast("コピーしました"); }catch(e){ const i=b.parentElement.querySelector("input"); if(i) i.select(); toast("リンクを選択しました。⌘C（Ctrl+C）でコピーしてください",4000); } });
   const sad=app.querySelector("[data-sev-add]"); if(sad) sad.onclick=()=>{ const c=curStu(); if(!c) return; const l=eventsOf(c); l.push({event:"",date:"",status:"参加",action:"",feedback:"",feedbackUrl:""}); saveEvents(c.id,l); };
   $$("[data-sev-rm]",app).forEach(b=>b.onclick=()=>{ const c=curStu(); if(!c) return; const l=eventsOf(c); l.splice(Number(b.dataset.sevRm),1); saveEvents(c.id,l); });
   if(S.studentId && !app.querySelector("[data-student-bg]")) S.studentId=null;
@@ -2038,8 +2095,8 @@ function makeDb(fs){
   const docRef = p => { const r=fdoc(fs,p); return {
     id:r.id, path:p,
     get: async()=>wrap(await getDoc(r)),
-    set: d=>setDoc(r, stamp(d)).then(x=>{ mirrorWrite(p, d, "set"); return x; }),
-    update: d=>updateDoc(r, stamp(d)).then(x=>{ mirrorWrite(p, d, "update"); return x; }),
+    set: d=>setDoc(r, stamp(d)).then(x=>{ mirrorWrite(p, d, "set"); shareSync(p, d); return x; }),
+    update: d=>updateDoc(r, stamp(d)).then(x=>{ mirrorWrite(p, d, "update"); shareSync(p, d); return x; }),
     delete: ()=>deleteDoc(r),
     onSnapshot: (n,e)=>fsnap(r, s=>n(wrap(s)), e)
   }; };
@@ -2243,6 +2300,15 @@ function updateAdmin(){
   catch(e){ fs=initializeFirestore(app,{}); }
   S.db=makeDb(fs);
   S.auth=auth;
+  // 共有リンク（?share=…）：ログインなしで、そのポートフォリオだけを表示
+  const shareT=new URLSearchParams(location.search).get("share");
+  if(shareT){
+    S.shareMode=true; document.title="ポートフォリオ｜Arxcs"; const rootEl=document.getElementById("app");
+    rootEl.innerHTML=`<div class="sh-wrap"><div class="note" style="padding:40px;text-align:center">読み込み中…</div></div>`;
+    try{ const snap=await S.db.doc("shares/"+shareT).get(); rootEl.innerHTML=snap.exists?renderSharePage(snap.data()):`<div class="sh-wrap"><div class="sh-card" style="text-align:center;padding:40px">このリンクは無効になっているか、存在しません。</div></div>`; }
+    catch(e){ rootEl.innerHTML=`<div class="sh-wrap"><div class="sh-card" style="text-align:center;padding:40px">表示できませんでした（${esc(e.code||String(e))}）</div></div>`; }
+    return;
+  }
   const hm0=/^#invite-([a-z0-9]{6,40})$/.exec(location.hash||""); if(hm0){ S.inviteCode=hm0[1]; try{ sessionStorage.setItem("arxcs_invite",hm0[1]); }catch(e){} }
   else { try{ const v=sessionStorage.getItem("arxcs_invite"); if(v) S.inviteCode=v; }catch(e){} }
   try{ await getRedirectResult(auth); }catch(e){ S.authErr=e.code||""; }
