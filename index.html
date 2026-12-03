@@ -911,7 +911,7 @@ function bindFurigana(nameEl, furiEl, onUpdate){
 /* ================== 各シート共通の検索 ================== */
 // 行に data-qs（検索用の文字）を持たせ、入力のたびに表示/非表示だけ切り替える（日本語入力の変換を途切れさせない）
 S.q = S.q || {};
-function qText(c, extra){ return [fullName(c), fullName(c).replace(/\s/g,""), c.lastNameFurigana, c.firstNameFurigana, c.university, c.gradYear, c.club, c.route, c.accountName, c.instagram, c.memo, c.schedNote, c.proposal, ownerOf(c), computeStatus(c), c.mzNote, extra||""].join(" ").toLowerCase(); }
+function qText(c, extra){ return [fullName(c), fullName(c).replace(/\s/g,""), c.lastNameFurigana, c.firstNameFurigana, c.university, c.gradYear, c.club, c.route, c.accountName, c.instagram, c.memo, c.schedNote, c.proposal, ownerOf(c), computeStatus(c), c.mzNote, c.portfolioNote, extra||""].join(" ").toLowerCase(); }
 function qAttr(key, c, extra){ const t=qText(c,extra); const ws=words(S.q[key]); return ` data-qk="${key}" data-qs="${esc(t)}"${ws.length&&!wordsMatch(ws,t)?' style="display:none"':""}`; }
 function qBox(key, total, ph){
   const ws=words(S.q[key]);
@@ -1032,9 +1032,9 @@ function renderMtgList(list){
       ${STEP_LIST_FIELDS.map(f=>`<td class="step-cell${c[f]?" filled":""}" style="--c:var(--s-${f})">${f==="proposal"?cell(c.id,f,c[f],"text","w-s","propList"):cell(c.id,f,c[f],"date")}</td>`).join("")}
       <td class="prop-cell">${proposalCell(c)}</td>
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
-      <td class="keep">${cell(c.id,"memo",c.memo,"text","w-memo")}</td><td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="18">面談中の候補者はいません。見込み顧客の「IAA」列に面談1回目の日付を入れると、ここに表示されます。</td></tr>`;
-  const H=["No","名前","進捗","Instagram",...STEP_LIST_FIELDS.map(f=>STEP_BY[f].label),"イベント提案","⑦見送り","メモ","マガジン原稿","議事録"];
+      <td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
+    || `<tr class="empty-row"><td colspan="17">面談中の候補者はいません。見込み顧客の「IAA」列に面談1回目の日付を入れると、ここに表示されます。</td></tr>`;
+  const H=["No","名前","進捗","Instagram",...STEP_LIST_FIELDS.map(f=>STEP_BY[f].label),"イベント提案","⑦見送り","マガジン原稿","議事録"];
   return `<div class="scrollx"><table class="t iaa-t"><tr>${H.map((h,i)=>{ const f=STEP_LIST_FIELDS[i-4]; const cls=[i===0?"stk0":"",i===1?"stk1":"",f?"step-th":""].filter(Boolean).join(" "); return `<th${cls?` class="${cls}"`:""}${f?` style="--c:var(--s-${f})"`:""}>${h}</th>`; }).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
 function optionalInterviews(c){ const o=[]; if(c.interview1&&!c.interview2) o.push("interview2"); if(c.interview2&&!c.interview3) o.push("interview3"); return o; }
@@ -1071,15 +1071,15 @@ function renderMtgStep(list){
     <td style="min-width:420px">${renderNA(c)}<div class="na-history">${renderHistory(c)}</div></td>
     <td class="prop-cell">${proposalCell(c)}</td>
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
-    <td class="keep">${cell(c.id,"memo",c.memo,"text","w-memo")}</td><td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="10">面談中の候補者はいません</td></tr>`;
-  return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","Instagram","ネクストアクション","イベント提案","⑦見送り","メモ","マガジン原稿","議事録"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
+    <td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
+    || `<tr class="empty-row"><td colspan="9">面談中の候補者はいません</td></tr>`;
+  return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","Instagram","ネクストアクション","イベント提案","⑦見送り","マガジン原稿","議事録"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
 function renderMtg(){
   const all=applySort(mine().filter(isIaa), S.iaaSort);
   const ws=words(S.q.iaa); const matched=ws.length?all.filter(c=>wordsMatch(ws,qText(c))):all;
   const list=matched.slice(0,(S.limit&&S.limit.iaa)||PAGE);
-  S.iaaMore=moreRow("iaa",list.length,matched.length,18);
+  S.iaaMore=moreRow("iaa",list.length,matched.length,17);
   const dinfo=dupInfo(S.candidates); const dups=all.filter(c=>dinfo[c.id]);
   const dupStrip=dups.length?`<div class="alert-strip">⚠ 他の登録と重複しているIAAの人が${dups.length}人います：${dups.slice(0,12).map(c=>`<button data-iaa-dup="${esc(nameOf(c))}">${esc(nameOf(c))}（${esc(ownersLabel(dinfo[c.id].others.filter(o=>o.ownerUid!==S.me))||"自分")}）</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}人</span>`:""}</div>`:"";
   return datalist("propList",M().proposals)+qBoxR("iaa",matched.length,all.length)+dupStrip+
@@ -2071,6 +2071,7 @@ function toOrigCand(c, F){
   o.ownerUid=ORIG_OWNER_MAP[c.ownerUid]||c.ownerUid||"";
   if(!o.member && c.ownerUid) o.member=memberName(c.ownerUid)||"";
   if(!o.accountName) o.accountName=snsHandle(c)||"";
+  if(!o.memo && c.portfolioNote) o.memo=String(c.portfolioNote);
   if(F){ const d=toDateObj(c.createdAt); if(d && !isNaN(d)) o.createdAt=F.Timestamp.fromDate(d); }
   return o;
 }
