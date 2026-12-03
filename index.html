@@ -190,6 +190,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .nt-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}.nt-row{display:flex;gap:8px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0}.nt-main{display:flex;flex-direction:column;gap:2px;font-size:13px}.nt-act{display:flex;gap:4px;flex:none}.nt-bad{color:#dc2626}
 .a2grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.a2item{display:flex;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 10px;cursor:pointer;font:inherit;font-size:12px}.a2item b{font-size:20px;min-width:28px;color:#6d28d9}.a2item.on{border-color:#7c3aed;background:#f5f3ff;box-shadow:inset 0 0 0 1px #7c3aed}
 .a2tag{display:inline-block;background:#f3f4f6;border-radius:999px;padding:1px 8px;font-size:11px;margin:1px 0;color:#374151}.a2tag.hit{background:#ede9fe;color:#5b21b6;font-weight:700}
+.pf-links{display:grid;gap:6px;margin-bottom:8px}.pf-links label{display:grid;grid-template-columns:90px 1fr;gap:8px;align-items:center;font-size:13px}.pf-links label>*:last-child{display:flex;gap:4px;width:100%;min-width:0}.pf-links input.cell{flex:1;width:100%;min-width:0}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -1007,7 +1008,7 @@ function renderStudent(){
   return `<div class="backdrop" data-student-bg><div class="modal student-modal">
     <div class="sm-head"><div><div class="sm-name">${esc(nameOf(c)||"（名前未入力）")} <span class="pf">${esc(fullFuri(c))}</span></div>
       <div class="note">${esc([c.university,c.gradYear,c.club].filter(Boolean).join("・"))}${c.route?"　ルート："+esc(c.route):""}　担当：${esc(ownerOf(c))}</div>
-      <div style="margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">${pill(computeStatus(c))}${h?(insta?`<a href="${esc(insta)}" target="_blank" rel="noopener">@${esc(h)} ↗</a>`:`<span>@${esc(h)}</span>`):""}${links?`<span>${links}</span>`:""}</div></div>
+      <div style="margin-top:4px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">${pill(computeStatus(c))}${h?(insta?`<a href="${esc(insta)}" target="_blank" rel="noopener">@${esc(h)} ↗</a>`:`<span>@${esc(h)}</span>`):""}</div></div>
       <button class="btn" data-student-close>閉じる</button></div>
     ${c.memo?`<div class="sm-memo"><b>メモ</b> ${esc(c.memo)}</div>`:""}
     <h4>ポートフォリオ</h4>
@@ -1015,7 +1016,9 @@ function renderStudent(){
       <div class="pf-a2"><div class="pf-a2-h"><b>A2基準</b><span class="note">（${esc(A2_DEF_LEAD)}）</span><span class="pf-cnt${a2Checked(c).length?" ok":""}">${a2Checked(c).length} / ${A2_DEF_ITEMS.length} 項目</span></div>
         <div class="pf-a2-list">${A2_DEF_ITEMS.map((x,i)=>`<label class="pf-chk"><input type="checkbox" data-a2chk="${i}"${a2Checked(c).includes(x)?" checked":""}${ed?"":" disabled"}/> ${esc(x)}</label>`).join("")}</div>
         ${a2Checked(c).length?(c.a2?`<div class="note">①A2基準達成：${esc(slash(c.a2))}</div>`:(ed?`<button class="btn sm" data-a2-date style="margin-top:6px">①A2基準達成に今日の日付を入れる</button>`:"")):""}</div>
-      <div class="pf-note"><b>メモ（自由記入）</b><textarea class="inp" data-pf-note placeholder="面談で聞いたこと、本人の課題・目標、次に話すことなど" ${ed?"":"disabled"}>${esc(c.portfolioNote||"")}</textarea></div>
+      <div class="pf-note"><div class="pf-links"><label><b>マガジン原稿</b>${ed?linkCell(c.id,"magazineUrl",c.magazineUrl,"url","マガジン原稿のリンク"):(linkHref("url",c.magazineUrl)?`<a href="${esc(linkHref("url",c.magazineUrl))}" target="_blank" rel="noopener">開く ↗</a>`:'<span class="note">—</span>')}</label>
+        <label><b>議事録</b>${ed?linkCell(c.id,"minutes",c.minutes,"url","議事録のリンク"):(linkHref("url",c.minutes)?`<a href="${esc(linkHref("url",c.minutes))}" target="_blank" rel="noopener">開く ↗</a>`:'<span class="note">—</span>')}</label></div>
+        <b>メモ（自由記入）</b><textarea class="inp" data-pf-note placeholder="面談で聞いたこと、本人の課題・目標、次に話すことなど" ${ed?"":"disabled"}>${esc(c.portfolioNote||"")}</textarea></div>
     </div>
     <h4>イベント参加・行動・感想</h4>
     <div class="scrollx"><table class="t sm-ev"><tr><th>イベント</th><th>参加日</th><th>状態</th><th>行動</th><th>感想（感想フォームの回答など）</th><th>感想フォーム</th><th></th></tr>${evRows}</table></div>
@@ -1032,9 +1035,9 @@ function renderMtgList(list){
       ${STEP_LIST_FIELDS.map(f=>`<td class="step-cell${c[f]?" filled":""}" style="--c:var(--s-${f})">${f==="proposal"?cell(c.id,f,c[f],"text","w-s","propList"):cell(c.id,f,c[f],"date")}</td>`).join("")}
       <td class="prop-cell">${proposalCell(c)}</td>
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
-      <td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="17">面談中の候補者はいません。見込み顧客の「IAA」列に面談1回目の日付を入れると、ここに表示されます。</td></tr>`;
-  const H=["No","名前","進捗","Instagram",...STEP_LIST_FIELDS.map(f=>STEP_BY[f].label),"イベント提案","⑦見送り","マガジン原稿","議事録"];
+</tr>`; }).join("")
+    || `<tr class="empty-row"><td colspan="15">面談中の候補者はいません。見込み顧客の「IAA」列に面談1回目の日付を入れると、ここに表示されます。</td></tr>`;
+  const H=["No","名前","進捗","Instagram",...STEP_LIST_FIELDS.map(f=>STEP_BY[f].label),"イベント提案","⑦見送り"];
   return `<div class="scrollx"><table class="t iaa-t"><tr>${H.map((h,i)=>{ const f=STEP_LIST_FIELDS[i-4]; const cls=[i===0?"stk0":"",i===1?"stk1":"",f?"step-th":""].filter(Boolean).join(" "); return `<th${cls?` class="${cls}"`:""}${f?` style="--c:var(--s-${f})"`:""}>${h}</th>`; }).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
 function optionalInterviews(c){ const o=[]; if(c.interview1&&!c.interview2) o.push("interview2"); if(c.interview2&&!c.interview3) o.push("interview3"); return o; }
@@ -1071,15 +1074,15 @@ function renderMtgStep(list){
     <td style="min-width:420px">${renderNA(c)}<div class="na-history">${renderHistory(c)}</div></td>
     <td class="prop-cell">${proposalCell(c)}</td>
       <td class="declined-cell">${cell(c.id,"declined",c.declined,"date")}</td>
-    <td class="keep">${linkCell(c.id,"magazineUrl",c.magazineUrl,"url")}</td><td class="keep">${linkCell(c.id,"minutes",c.minutes,"url")}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="9">面談中の候補者はいません</td></tr>`;
-  return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","Instagram","ネクストアクション","イベント提案","⑦見送り","マガジン原稿","議事録"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
+</tr>`; }).join("")
+    || `<tr class="empty-row"><td colspan="7">面談中の候補者はいません</td></tr>`;
+  return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","Instagram","ネクストアクション","イベント提案","⑦見送り"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
 function renderMtg(){
   const all=applySort(mine().filter(isIaa), S.iaaSort);
   const ws=words(S.q.iaa); const matched=ws.length?all.filter(c=>wordsMatch(ws,qText(c))):all;
   const list=matched.slice(0,(S.limit&&S.limit.iaa)||PAGE);
-  S.iaaMore=moreRow("iaa",list.length,matched.length,17);
+  S.iaaMore=moreRow("iaa",list.length,matched.length,15);
   const dinfo=dupInfo(S.candidates); const dups=all.filter(c=>dinfo[c.id]);
   const dupStrip=dups.length?`<div class="alert-strip">⚠ 他の登録と重複しているIAAの人が${dups.length}人います：${dups.slice(0,12).map(c=>`<button data-iaa-dup="${esc(nameOf(c))}">${esc(nameOf(c))}（${esc(ownersLabel(dinfo[c.id].others.filter(o=>o.ownerUid!==S.me))||"自分")}）</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}人</span>`:""}</div>`:"";
   return datalist("propList",M().proposals)+qBoxR("iaa",matched.length,all.length)+dupStrip+
