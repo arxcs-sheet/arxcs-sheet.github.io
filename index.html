@@ -511,9 +511,11 @@ function profileLine(c, opt){
   const metaRow=meta?`<div class="pm" title="${esc(meta)}">${esc(meta)}</div>`:"";
   if(!(opt&&opt.pf)) return `<div class="pline">${nameRow}${metaRow}</div>`;
   // IAA用：名前・ふりがな／大学・学年・部活／［ポートフォリオ］［A2 n/10］［重複］ の3段で、どの行も同じ位置にそろえる
+  return `<div class="pline pline-iaa">${nameRow}${metaRow}${pfAct(c,opt.dup)}</div>`;
+}
+function pfAct(c, dup){
   const n=a2Checked(c).length;
-  const act=`<div class="pl-act"><button class="pf-btn" data-open-student="${c.id}" title="ポートフォリオ（メモ・A2基準チェック・原稿・議事録）を開く">ポートフォリオ</button>${n?`<span class="a2chip" title="A2基準のチェック ${n}項目">A2 ${n}/${A2_DEF_ITEMS.length}</span>`:""}${opt.dup||""}</div>`;
-  return `<div class="pline pline-iaa">${nameRow}${metaRow}${act}</div>`;
+  return `<div class="pl-act"><button class="pf-btn" data-open-student="${c.id}" tabindex="-1" title="ポートフォリオ（メモ・A2基準チェック・原稿・議事録）を開く">ポートフォリオ</button>${n?`<span class="a2chip" title="A2基準のチェック ${n}項目">A2 ${n}/${A2_DEF_ITEMS.length}</span>`:""}${dup||""}</div>`;
 }
 function progressLine(c, st){ return `<div class="prog">${pill(st)}<span class="pd">${md(latestActionDate(c))||"—"}</span></div>`; }
 function profileCell(c){
@@ -1029,7 +1031,8 @@ function renderStudent(){
       <div class="pf-a2"><div class="pf-a2-h"><b>A2基準</b><span class="note">（${esc(A2_DEF_LEAD)}）</span><span class="pf-cnt${a2Checked(c).length?" ok":""}">${a2Checked(c).length} / ${A2_DEF_ITEMS.length} 項目</span></div>
         <div class="pf-a2-list">${A2_DEF_ITEMS.map((x,i)=>`<label class="pf-chk"><input type="checkbox" data-a2chk="${i}"${a2Checked(c).includes(x)?" checked":""}${ed?"":" disabled"}/> ${esc(x)}</label>`).join("")}</div>
         ${a2Checked(c).length?(c.a2?`<div class="note">①A2基準達成：${esc(slash(c.a2))}</div>`:(ed?`<button class="btn sm" data-a2-date style="margin-top:6px">①A2基準達成に今日の日付を入れる</button>`:"")):""}</div>
-      <div class="pf-note"><div class="pf-links"><label><b>マガジン原稿</b>${ed?linkCell(c.id,"magazineUrl",c.magazineUrl,"url","マガジン原稿のリンク"):(linkHref("url",c.magazineUrl)?`<a href="${esc(linkHref("url",c.magazineUrl))}" target="_blank" rel="noopener">開く ↗</a>`:'<span class="note">—</span>')}</label>
+      <div class="pf-note"><div class="pf-links"><label><b>${isMag(c)?"原稿・写真":"マガジン原稿"}</b>${ed?linkCell(c.id,"magazineUrl",c.magazineUrl,"url","マガジン原稿のリンク"):(linkHref("url",c.magazineUrl)?`<a href="${esc(linkHref("url",c.magazineUrl))}" target="_blank" rel="noopener">開く ↗</a>`:'<span class="note">—</span>')}</label>
+        ${isMag(c)||c.mzCanva?`<label><b>Canva</b>${ed?linkCell(c.id,"mzCanva",c.mzCanva,"url","Canvaのリンク"):(linkHref("url",c.mzCanva)?`<a href="${esc(linkHref("url",c.mzCanva))}" target="_blank" rel="noopener">開く ↗</a>`:'<span class="note">—</span>')}</label>`:""}
         <label><b>議事録</b>${ed?linkCell(c.id,"minutes",c.minutes,"url","議事録のリンク"):(linkHref("url",c.minutes)?`<a href="${esc(linkHref("url",c.minutes))}" target="_blank" rel="noopener">開く ↗</a>`:'<span class="note">—</span>')}</label></div>
         <b>メモ（自由記入）</b><textarea class="inp" data-pf-note placeholder="面談で聞いたこと、本人の課題・目標、次に話すことなど" ${ed?"":"disabled"}>${esc(c.portfolioNote||"")}</textarea></div>
     </div>
@@ -1202,13 +1205,13 @@ function renderMag(all){
   const done=list.filter(c=>magStatus(c)==="投稿完了").sort((a,b)=>(b.mzPostDate||"").localeCompare(a.mzPostDate||""));
   const skip=list.filter(c=>magStatus(c)==="見送り");
   const canEdit=c=>S.canWrite && (c.ownerUid===S.me || S.isAdmin);
-  const cols=all?13:12;
+  const cols=all?11:10;
   let no=0;
   const row=c=>{ no++; const ed=canEdit(c); const insta=linkHref("insta",c.instagram||c.accountName);
     const tx=v=>esc(v||"")||"—"; const lk=(v,kind)=>{ const h=linkHref(kind,v); return h?`<a class="lk-go" href="${esc(h)}" target="_blank" rel="noopener noreferrer">↗</a>`:`<span class="lk-go off">—</span>`; };
     return `<tr data-row="${c.id}"${qAttr(key,c,[magStatus(c),c.mzNote,c.mzNo].join(" "))}>
       <td class="num stk0">${ed?cell(c.id,"mzNo",c.mzNo,"text","w-xs"):(c.mzNo?esc(c.mzNo):no)}</td>
-      <td class="stk1">${ed?`<div class="name-cell">${cell(c.id,"name",fullName(c),"text","w-name")}<button class="info-btn" data-open-student="${c.id}" title="学生情報・ログを開く" tabindex="-1">ⓘ</button></div>${[c.university,c.gradYear,c.club].filter(Boolean).length?`<div class="pm" style="font-size:11px;color:var(--sub);margin-top:2px">${esc([c.university,c.gradYear,c.club].filter(Boolean).join("・"))}</div>`:""}`:profileLine(c)}</td>
+      <td class="stk1">${ed&&(!fullName(c)||pinnedIds.includes(c.id))?`<div class="pline pline-iaa">${cell(c.id,"name",fullName(c),"text","w-name")}${[c.university,c.gradYear,c.club].filter(Boolean).length?`<div class="pm">${esc([c.university,c.gradYear,c.club].filter(Boolean).join("・"))}</div>`:""}${pfAct(c)}</div>`:profileLine(c,{pf:true})}</td>
       ${all?`<td style="white-space:nowrap;font-weight:700">${esc(ownerOf(c))}</td>`:""}
       <td class="mz-user">${ed?`<div class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</div>`:`<div class="mz-u">${(()=>{ const h=magHandle(c); return h?`<span class="mz-h" title="${esc(h)}">${esc(h)}</span>`:`<span class="mz-h note">—</span>`; })()}${insta?`<a class="lk-go" href="${esc(insta)}" target="_blank" rel="noopener" title="Instagramを開く">↗</a>`:`<span class="lk-go off">—</span>`}</div>`}</td>
       <td>${ed?cell(c.id,"mzInterviewDate",c.mzInterviewDate,"date","w-date"):tx(md(c.mzInterviewDate))}</td>
@@ -1216,8 +1219,6 @@ function renderMag(all){
       <td>${ed?`<select class="cell mz-st" data-id="${c.id}" data-field="mzStatus">${MAG_STATUSES.map(x=>`<option${magStatus(c)===x?" selected":""}>${x}</option>`).join("")}</select>`:magPill(magStatus(c))}</td>
       <td style="white-space:nowrap;text-align:center">${magElapsedCell(c)}</td>
       <td>${ed?linkCell(c.id,"mzCanva",c.mzCanva,"url","Canvaのリンク"):lk(c.mzCanva,"url")}</td>
-      <td>${ed?linkCell(c.id,"magazineUrl",c.magazineUrl,"url","原稿・写真のリンク"):lk(c.magazineUrl,"url")}</td>
-      <td>${ed?linkCell(c.id,"minutes",c.minutes,"url","議事録のリンク"):lk(c.minutes,"url")}</td>
       <td>${ed?cell(c.id,"mzNote",c.mzNote,"text","w-memo"):`<span class="note">${esc(c.mzNote||"")}</span>`}</td>
       <td style="white-space:nowrap">${md(c.contactedAt)||""}</td></tr>`; };
   const sec=(label,arr)=>arr.length?`<tr class="mag-sec"><td colspan="${cols}">${label}（${arr.length}人）</td></tr>`+arr.map(row).join(""):"";
@@ -1276,8 +1277,8 @@ function renderMag(all){
       ${(()=>{ const n=byMonth.filter(c=>magOpenDays(c)>=MAG_ALERT).length, w=byMonth.filter(c=>{const d=magOpenDays(c); return d>=MAG_WARN&&d<MAG_ALERT;}).length; return `<span class="mz-el el-bad" style="margin-left:6px">${MAG_ALERT}日以上 ${n}人</span><span class="mz-el el-warn">${MAG_WARN}〜${MAG_ALERT-1}日 ${w}人</span>`; })()}</div>
     ${!all&&S.canWrite?`<div style="margin-bottom:8px"><button class="add-row-btn" id="magAddRow" style="width:auto;padding:8px 16px">＋ 行を追加</button> <span class="note">ルートが「マガジン」の学生として、自分のシートに追加されます（見込み顧客にも入ります）</span></div>`:""}
     ${qBox(key,list.length,"名前・ユーザーネーム・担当者・進捗で検索")}
-    <div class="scrollx"><table class="t iaa-t mag-t"><tr><th class="stk0">No.</th><th class="stk1">名前</th>${all?"<th>担当者</th>":""}<th class="mz-user">ユーザーネーム</th><th>取材日</th><th>投稿日</th><th>進捗</th><th title="インタビュー完了（取材日）から今日まで。投稿完了の人は取材から投稿までの日数">取材からの経過</th><th>Canvaリンク</th><th>インタビュー原稿・写真ドライブ</th><th>議事録</th><th>備考</th><th>登録日</th></tr>${body}${qNoHit(key,cols)}</table></div>
-    <p class="note" style="margin-top:6px">ルートが「マガジン」で、面談日（面談1回目）が決まった学生が自動で表示されます。「＋ 行を追加」から自由に追加することもできます。名前・ユーザーネームは見込み顧客と同じデータです（どちらで直しても両方に反映）。インタビュー原稿のリンクはIAAの「マガジン原稿」、議事録はIAAの「議事録」と同じ欄です（どちらで入れても両方に出ます）。</p>`;
+    <div class="scrollx"><table class="t iaa-t mag-t"><tr><th class="stk0">No.</th><th class="stk1">名前</th>${all?"<th>担当者</th>":""}<th class="mz-user">ユーザーネーム</th><th>取材日</th><th>投稿日</th><th>進捗</th><th title="インタビュー完了（取材日）から今日まで。投稿完了の人は取材から投稿までの日数">取材からの経過</th><th>Canvaリンク</th><th>備考</th><th>登録日</th></tr>${body}${qNoHit(key,cols)}</table></div>
+    <p class="note" style="margin-top:6px">ルートが「マガジン」で、面談日（面談1回目）が決まった学生が自動で表示されます。「＋ 行を追加」から自由に追加することもできます。名前・ユーザーネームは見込み顧客と同じデータです（どちらで直しても両方に反映）。インタビュー原稿・写真ドライブ、議事録、メモ、A2基準は、名前の下の「ポートフォリオ」にまとめています（IAAのポートフォリオと同じ内容です）。</p>`;
 }
 // 全体リストの上部：チーム全員の「日程調整中」（担当者・調整中にしてからの日数・見込み登録からの日数）
 function renderTeamSched(){
