@@ -155,7 +155,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .mz-u .lk-go{flex:none}
 .mz-el{display:inline-block;border-radius:999px;padding:2px 9px;font-weight:800;font-size:12px}.mz-el.el-ok{background:#eef2f7;color:#334155}.mz-el.el-warn{background:#ffedd5;color:#9a3412}.mz-el.el-bad{background:#fee2e2;color:#b91c1c}
 .kpi-wrap{margin-bottom:14px}.kpi-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
-.kpi-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.kpi-cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 @media(max-width:900px){.kpi-cards{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:520px){.kpi-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .kpi-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}
 .kpi-l{font-size:12px;font-weight:800;color:var(--sub)}.kpi-l small{display:block;font-weight:600;font-size:10px}
@@ -200,6 +200,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .sh-name{font-size:22px;font-weight:900}.sh-name .pf{font-size:13px;color:var(--sub);font-weight:600}.sh-h{font-weight:900;font-size:15px;display:flex;gap:8px;align-items:baseline}
 .sh-a2{list-style:none;margin:0;padding:0;display:grid;gap:4px}.sh-a2 li{display:flex;gap:8px;font-size:14px;color:#9ca3af}.sh-a2 li.on{color:var(--ink);font-weight:700}.sh-a2 li span{color:#c4b5fd}.sh-a2 li.on span{color:#7c3aed}
 .sh-note{white-space:pre-wrap;line-height:1.7;font-size:14px;margin-top:6px}.sh-link{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px}
+.dm-chk{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--sub);white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:2px 8px;cursor:pointer;background:#fff}.dm-chk input{margin:0;accent-color:#2563eb}.dm-chk.on{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}.dm-chk.rep{background:#ecfdf5;border-color:#6ee7b7;color:#047857}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -364,7 +365,7 @@ const DEFAULT_ADMIN_MEMBERS = ["shiromizu","matsuoka"];
 // 管理画面を使える担当者（この2人だけ。データベースのルールでも同じ2人に制限している）
 const ADMIN_ALLOWED = ["shiromizu","matsuoka"];
 const TABS = [
-  {id:"dash",label:"ダッシュボード"},{id:"apo",label:"アポ目標"},{id:"lead",label:"見込み顧客"},{id:"sched",label:"日程調整"},
+  {id:"dash",label:"ダッシュボード"},{id:"apo",label:"アポ目標"},{id:"lead",label:"見込み顧客"},{id:"dm",label:"DM送信"},{id:"sched",label:"日程調整"},
   {id:"mtg",label:"IAA"},{id:"mag",label:"マガジン"},{id:"event",label:"イベント"},{id:"overview",label:"担当リスト"},{id:"all",label:"全体リスト"},{id:"magall",label:"マガジン全体"},{id:"admin",label:"管理",admin:true}
 ];
 const STEPS = [
@@ -683,7 +684,7 @@ function renderTop(){
   const tabs=TABS.filter(t=>!t.admin || S.isAdmin);
   return `<div class="topbar"><div class="topbar-brand">${LOGO(24)}<div class="app-title brand-font">Arxcs<span> 個人シートアプリ</span></div></div>
     <div class="topbar-user">${notifyCfg().enabled&&S.me&&S.me!=="__admin__"?(()=>{ const n=myOverdue().length; return `<button class="nt-bell${n?" on":""}" id="ntBell" title="記入漏れの通知">🔔${n?`<b>${n}</b>`:""}</button>`; })():""}<span class="member-pill">${S.actingAs?"代理表示中：":"担当："}${esc(memberName(S.me))}</span>${S.actingAs?`<button class="btn" id="backToSelf">自分のシートに戻る</button>`:`<button class="btn" id="logoutBtn" title="${esc(S.email||"")}">ログアウト</button>`}<button class="nav-menu-btn" id="navMenuBtn" aria-label="メニュー">☰</button></div></div>
-    <nav class="tab-nav${S.navOpen?" open":""}">${tabs.map(t=>{ const n=t.id==="sched"?mine().filter(c=>c.schedStatus).length:t.id==="mag"?mine().filter(c=>isMag(c)&&magStatus(c)!=="投稿完了").length:0; return `<button class="tab-link${S.tab===t.id?" active":""}" data-tab="${t.id}">${t.label}${n?`<span class="tab-count">${n}</span>`:""}</button>`; }).join("")}</nav>`;
+    <nav class="tab-nav${S.navOpen?" open":""}">${tabs.map(t=>{ const n=t.id==="sched"?mine().filter(c=>c.schedStatus).length:t.id==="dm"?mine().filter(isDmWaiting).length:t.id==="mag"?mine().filter(c=>isMag(c)&&magStatus(c)!=="投稿完了").length:0; return `<button class="tab-link${S.tab===t.id?" active":""}" data-tab="${t.id}">${t.label}${n?`<span class="tab-count">${n}</span>`:""}</button>`; }).join("")}</nav>`;
 }
 
 /* ================== 画面：アポ目標 ================== */
@@ -796,21 +797,21 @@ function renderLead(){
       <div class="lcard-grid" style="grid-template-columns:1fr">
         <label class="cf"><span>Instagramアカウント</span>${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</label>
       </div>
-      <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">${schedChip(c)}${delCell(c)}</div></div>`).join("")}</div>${matched.length>view.length?`<div style="text-align:center;margin-top:12px"><button class="btn" data-more="lead">さらに${Math.min(PAGE,matched.length-view.length)}件を表示（残り${matched.length-view.length}件）</button></div>`:""}`
+      <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px">${dmCell(c)}${schedChip(c)}${delCell(c)}</div></div>`).join("")}</div>${matched.length>view.length?`<div style="text-align:center;margin-top:12px"><button class="btn" data-more="lead">さらに${Math.min(PAGE,matched.length-view.length)}件を表示（残り${matched.length-view.length}件）</button></div>`:""}`
       : `<div class="dempty">見込み顧客はまだいません。「＋ カードを追加」から登録できます。</div>`);
   } else {
     const rows=view.map((c,i)=>`<tr class="${info[c.id]?"dup-row":""}${isNew(c)?" new-row":""}" data-search="${esc(searchText(c))}"${hidden(c)?' style="display:none"':""}>
-      <td class="num stk0">${isNew(c)?"新":i+1-pinned.length}</td><td class="stk1"><div class="name-cell">${cell(c.id,"name",fullName(c),"text","w-name")}<button class="info-btn" data-open-student="${c.id}" title="学生情報・ログを開く" tabindex="-1">ⓘ</button></div></td><td>${cell(c.id,"furigana",fullFuri(c),"text","w-name")}</td>
+      <td class="num stk0">${isNew(c)?"新":i+1-pinned.length}</td><td class="stk1"><div class="name-cell">${cell(c.id,"name",fullName(c),"text","w-name")}<button class="info-btn" data-open-student="${c.id}" title="学生情報・ログを開く" tabindex="-1">ⓘ</button></div></td><td style="text-align:center">${dmCell(c)}</td><td>${cell(c.id,"furigana",fullFuri(c),"text","w-name")}</td>
       <td>${cell(c.id,"university",c.university,"text","w-uni","uniList")}</td><td>${cell(c.id,"gradYear",c.gradYear,"text","w-s","gyList")}</td>
       <td>${cell(c.id,"club",c.club,"text","w-s","clubList")}</td><td>${cell(c.id,"route",c.route,"text","w-s","routeList")}</td>
       <td>${cell(c.id,"interview1",c.interview1,"date")}</td><td>${cell(c.id,"initialActionDate",c.initialActionDate,"date")}</td>
       <td>${cell(c.id,"memo",c.memo,"text","w-memo")}</td>
       <td>${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
       <td>${schedChip(c)}</td><td data-dupcell="${c.id}">${dupBadge(info,c.id)}</td><td style="text-align:center">${delCell(c)}</td></tr>`).join("");
-    const noHit=(ws.length&&list.length&&!hit)?`<tr class="empty-row"><td colspan="14">検索条件に一致する見込み顧客がいません。</td></tr>`:"";
-    const empty=!list.length ? `<tr class="empty-row"><td colspan="14">見込み顧客はまだいません。「＋ 行を追加」から登録できます。</td></tr>` : "";
-    const addRow=S.canWrite ? `<tr><td colspan="14"><button class="add-row-btn" id="addRowBtn">＋ 行を追加</button></td></tr>` : "";
-    main=`<div class="scrollx lead-table"><table class="t iaa-t"><tr>${["No","氏名","ふりがな","大学","学年","部活","ルート","IAA","イベント","メモ","Instagram","日程","重複","削除"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${addRow}${rows}${moreRow("lead",view.length,matched.length,14)}${noHit}${empty}</table></div>`;
+    const noHit=(ws.length&&list.length&&!hit)?`<tr class="empty-row"><td colspan="15">検索条件に一致する見込み顧客がいません。</td></tr>`:"";
+    const empty=!list.length ? `<tr class="empty-row"><td colspan="15">見込み顧客はまだいません。「＋ 行を追加」から登録できます。</td></tr>` : "";
+    const addRow=S.canWrite ? `<tr><td colspan="15"><button class="add-row-btn" id="addRowBtn">＋ 行を追加</button></td></tr>` : "";
+    main=`<div class="scrollx lead-table"><table class="t iaa-t"><tr>${["No","氏名","DM送信","ふりがな","大学","学年","部活","ルート","IAA","イベント","メモ","Instagram","日程","重複","削除"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${addRow}${rows}${moreRow("lead",view.length,matched.length,15)}${noHit}${empty}</table></div>`;
   }
   return datalist("uniList",uniNames())+datalist("gyList",M().gradYears)+datalist("clubList",M().clubs)+datalist("routeList",M().routes)+
     `<div class="toolbar"><input id="leadSearch" class="search" value="${esc(S.leadQuery)}" placeholder="フリーワード検索（名前・大学・部活・ルート・メモなど）"/><span class="count" id="leadCount">${ws.length?`${hit}件ヒット / 全${list.length}件`:`全${list.length}件`}</span></div>
@@ -959,6 +960,55 @@ function schedChip(c){
   if(c.schedStatus) return `<button type="button" class="sched-chip on" data-sched-go="${c.id}" title="${esc(schedLabel(c.schedFor))}の日程を調整中">調整中・${esc(schedLabel(c.schedFor))}</button>`;
   return S.canWrite?`<button type="button" class="sched-chip" data-sched-start="${c.id}" title="日程調整中のリストに入れる">＋調整中にする</button>`:"";
 }
+/* ================== DM送信 ==================
+   見込み顧客の「DM送信」にチェック → dmSentAt（送信日）が入り「DM送信」画面へ。返信が来たら「返信あり」→ dmRepliedAt が入り「日程調整」へ */
+const isDmWaiting = c => isDate(c.dmSentAt) && !c.dmRepliedAt && !c.dmClosed && !c.schedStatus && !isDate(c.interview1) && !c.deleted;
+function dmCell(c){
+  const on=isDate(c.dmSentAt);
+  const lbl=on?(c.dmRepliedAt?"返信あり":c.dmClosed?"終了":"送信済 "+md(c.dmSentAt)):"DM送信";
+  return `<label class="dm-chk${on?" on":""}${c.dmRepliedAt?" rep":""}" title="${on?"チェックを外すとDM送信を取り消します":"チェックするとDM送信済みにして「DM送信」画面に移します"}"><input type="checkbox" data-dm="${c.id}"${on?" checked":""}${S.canWrite?"":" disabled"}/> ${lbl}</label>`;
+}
+function setDmSent(id, on){
+  const c=S.candidates.find(x=>x.id===id); if(!c) return;
+  if(on){ savePatch(id,{dmSentAt:todayStr(), dmRepliedAt:"", dmClosed:false}); toast(`${nameOf(c)||"この人"}をDM送信済みにしました（「DM送信」画面で返信を管理できます）`,4000); }
+  else { if(c.dmRepliedAt && !confirm("返信ありの記録も消えます。DM送信を取り消しますか？")) { render(true); return; } savePatch(id,{dmSentAt:"", dmRepliedAt:"", dmClosed:false}); }
+}
+function dmReplied(id){
+  const c=S.candidates.find(x=>x.id===id); if(!c) return;
+  savePatch(id,{dmRepliedAt:todayStr()}).then(()=>startSched(id,"interview1","DMに返信あり"));
+}
+function dmStats(list,t){
+  t=t||todayStr(); const ym=t.slice(0,7); const sent=list.filter(c=>isDate(c.dmSentAt));
+  const wk=(()=>{ const d=new Date(t); const day=(d.getDay()+6)%7; d.setDate(d.getDate()-day); return d.toISOString().slice(0,10); })();
+  return { today:sent.filter(c=>c.dmSentAt===t).length, week:sent.filter(c=>c.dmSentAt>=wk&&c.dmSentAt<=t).length, month:sent.filter(c=>c.dmSentAt.slice(0,7)===ym).length, total:sent.length,
+    replied:sent.filter(c=>c.dmRepliedAt).length, monthReplied:sent.filter(c=>c.dmSentAt.slice(0,7)===ym&&c.dmRepliedAt).length, waiting:sent.filter(isDmWaiting).length };
+}
+function renderDm(){
+  const mineL=mine(); const st=dmStats(mineL);
+  const f=S.dmF||"waiting";
+  const base=mineL.filter(c=>isDate(c.dmSentAt));
+  const list=(f==="waiting"?base.filter(isDmWaiting):f==="replied"?base.filter(c=>c.dmRepliedAt):f==="closed"?base.filter(c=>c.dmClosed&&!c.dmRepliedAt):base)
+    .sort((a,b)=>(a.dmSentAt||"").localeCompare(b.dmSentAt||""));
+  const rate=st.total?Math.round(st.replied/st.total*100):0;
+  const rows=list.map((c,i)=>{ const d=diffDays(c.dmSentAt,todayStr()); const insta=linkHref("insta",c.instagram||c.accountName);
+    return `<tr data-row="${c.id}"${qAttr("dm",c,"")}><td class="num">${i+1}</td><td style="min-width:200px">${profileLine(c)}</td><td style="white-space:nowrap">${snsHandle(c)?`@${esc(snsHandle(c))}`:'<span class="note">—</span>'} ${insta?`<a class="lk-go" href="${esc(insta)}" target="_blank" rel="noopener" title="Instagramを開く">↗</a>`:""}</td>
+      <td style="white-space:nowrap">${S.canWrite?`<input class="cell" type="date" data-dm-date="${c.id}" value="${esc(c.dmSentAt)}"/>`:esc(slash(c.dmSentAt))}</td>
+      <td style="white-space:nowrap;text-align:center">${c.dmRepliedAt?`<span class="note">返信 ${esc(md(c.dmRepliedAt))}</span>`:`<span class="mz-el ${d>=7?"el-bad":d>=3?"el-warn":"el-ok"}">${d}日</span>`}</td>
+      <td>${esc(c.memo||"")}</td>
+      <td style="white-space:nowrap">${S.canWrite?(c.dmRepliedAt?(c.schedStatus?`<button class="sched-chip on" data-sched-go="${c.id}">日程調整中 →</button>`:""):c.dmClosed?`<button class="btn sm" data-dm-reopen="${c.id}">返信待ちに戻す</button>`:`<button class="btn sm primary" data-dm-reply="${c.id}" title="日程調整に移します">返信あり → 日程調整へ</button> <button class="btn sm" data-dm-close="${c.id}" title="返信がなく、追いかけるのをやめる">返信なしで終了</button>`):""}</td></tr>`; }).join("")
+    || `<tr class="empty-row"><td colspan="7">${f==="waiting"?"返信待ちの人はいません。見込み顧客の「DM送信」にチェックを入れると、ここに表示されます。":"該当する人はいません"}</td></tr>`;
+  const tabs=[["waiting","返信待ち",st.waiting],["replied","返信あり",base.filter(c=>c.dmRepliedAt).length],["closed","返信なしで終了",base.filter(c=>c.dmClosed&&!c.dmRepliedAt).length],["all","すべて",base.length]];
+  return `<div class="kpi-cards" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px">
+      <div class="kpi-card"><div class="kpi-l">今日のDM送信</div><div class="kpi-v">${st.today}</div></div>
+      <div class="kpi-card"><div class="kpi-l">今週のDM送信</div><div class="kpi-v">${st.week}</div></div>
+      <div class="kpi-card"><div class="kpi-l">今月のDM送信</div><div class="kpi-v">${st.month}</div><div class="kpi-s">うち返信 ${st.monthReplied}</div></div>
+      <div class="kpi-card"><div class="kpi-l">通算のDM送信</div><div class="kpi-v">${st.total}</div><div class="kpi-s">返信 ${st.replied}</div></div>
+      <div class="kpi-card"><div class="kpi-l">返信率（通算）</div><div class="kpi-v">${rate}<small style="font-size:14px">%</small></div></div></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${tabs.map(([k,l,n])=>`<button class="chip${f===k?" active":""}" data-dmf="${k}">${l}<b>${n}</b></button>`).join("")}</div>
+    ${qBox("dm",list.length,"名前・大学・Instagramで検索")}
+    <div class="scrollx"><table class="t"><tr><th>No</th><th>名前</th><th>Instagram</th><th>DM送信日</th><th>経過／返信</th><th>メモ</th><th></th></tr>${rows}${qNoHit("dm",7)}</table></div>
+    <p class="note" style="margin-top:6px">見込み顧客の「DM送信」にチェックを入れた人が表示されます（送った日が自動で入ります。日付は直せます）。返信が来たら「返信あり → 日程調整へ」を押すと、日程調整の画面に移ります。DM送信の数はダッシュボードの「DM送信数」でも見られます。</p>`;
+}
 function renderSched(){
   const today=todayStr();
   const list=mine().filter(c=>c.schedStatus).sort((a,b)=>(a.schedSince||"").localeCompare(b.schedSince||""));
@@ -991,6 +1041,7 @@ function studentLog(c){
   const cd=String(c.createdAt||"").slice(0,10); add(cd,"見込み登録",[c.route&&"ルート："+c.route].filter(Boolean).join(""),"base");
   if(c.contactedAt&&c.contactedAt!==cd) add(c.contactedAt,"接触","","base");
   add(c.initialActionDate,"初回アクション（イベント）","","ev");
+  add(c.dmSentAt,"DM送信","","base"); add(c.dmRepliedAt,"DMに返信あり","","sched");
   add(c.schedSince,"日程調整を開始",c.schedNote||"","sched"); add(c.schedDoneAt&&String(c.schedDoneAt).slice(0,10),"日程確定","","sched");
   [["interview1","面談1回目"],["interview2","面談2回目"],["interview3","面談3回目"],["a2","①A2基準達成"],["dml","②DML動画配布"]].forEach(([f,l])=>add(c[f],l,"","step"));
   add(c.proposalDate,"④提案",c.proposal?"提案内容："+c.proposal:"","step");
@@ -1341,6 +1392,7 @@ function stats(nums){ const v=nums.filter(n=>n!==null&&n>=0).sort((a,b)=>a-b); i
    無料体験数   …⑤参加日（モノポリー参加）がその期間の人数
    入会数       …⑥入会の日付がその期間の人数 */
 const KPIS=[
+  {k:"dm",   l:"DM送信数",    d:(c,p,t)=>inPeriod(c.dmSentAt,p)?[["DM送信",c.dmSentAt]]:[]},
   {k:"apo",  l:"新規面談数",  d:(c,p,t)=>inPeriod(c.interview1,p)?[["面談1回目",c.interview1]]:[]},
   {k:"done", l:"面談実施数",  d:(c,p,t)=>[["interview1","面談1回目"],["interview2","面談2回目"],["interview3","面談3回目"]].filter(([x])=>inPeriod(c[x],p)&&c[x]<=t).map(([x,l])=>[l,c[x]])},
   {k:"touch",l:"有効接点数",  sub:"A2基準", d:(c,p,t)=>inPeriod(c.a2,p)?[["①A2基準達成",c.a2]]:[]},
@@ -1475,7 +1527,7 @@ function renderKpi(forWho, p, today){
     <div class="kpi-cards">${cards}</div>${renderA2Def()}${renderKpiDrill(allC,today)}
     <div class="kpi-tables"><div><div class="dsub first" style="display:flex;gap:6px;align-items:center">担当者別<button class="chip${mode==="period"?" active":""}" data-kpi-mode="period">${p.ym?periodLabel(p):"全期間"}</button><button class="chip${mode==="total"?" active":""}" data-kpi-mode="total">通算</button><span class="note">行を押すとその人の数字に切り替わります</span></div><div class="scrollx">${memTable}</div></div>
     <div><div class="dsub first">月別の推移（${esc(whoLabel)}）</div><div class="scrollx">${monTable}</div></div></div>
-    <p class="note" style="margin:8px 0 0">新規面談数＝面談1回目の日付がその期間の人数（予定を含む）／面談実施数＝面談1〜3回目のうち実施済みの回数／有効接点数＝①A2基準達成の人数／無料体験数＝③提案が「Arxcs」「Arxcs→モノポリー」の人（月・週は④提案日で判定。提案日がない人は通算だけに入る）、または⑤参加日（モノポリー）がその期間の人の人数／入会数＝⑥入会の人数</p></section>`;
+    <p class="note" style="margin:8px 0 0">DM送信数＝見込み顧客で「DM送信」にチェックを入れた日がその期間の人数／新規面談数＝面談1回目の日付がその期間の人数（予定を含む）／面談実施数＝面談1〜3回目のうち実施済みの回数／有効接点数＝①A2基準達成の人数／無料体験数＝③提案が「Arxcs」「Arxcs→モノポリー」の人（月・週は④提案日で判定。提案日がない人は通算だけに入る）、または⑤参加日（モノポリー）がその期間の人の人数／入会数＝⑥入会の人数</p></section>`;
 }
 function renderDash(forWho, label){
   const now=new Date(), today=ymd(now), p=S.dashPeriod;
@@ -1799,6 +1851,7 @@ function renderBody(){
     case "event": return renderEvent();
     case "overview": return renderOverview(false);
     case "all": return renderTeamSched()+renderOverview(true);
+    case "dm": return renderDm();
     case "mag": return renderMag(false);
     case "magall": return renderMag(true);
     case "admin": return S.isAdmin ? renderAdmin() : `<div class="banner err">この画面は管理者だけが使えます。</div>`;
@@ -1970,6 +2023,12 @@ function bindApp(){
 
   // 日程調整
   $$("[data-sched-start]",app).forEach(b=>b.onclick=()=>startSched(b.dataset.schedStart));
+  $$("[data-dm]",app).forEach(el=>el.onchange=()=>setDmSent(el.dataset.dm, el.checked));
+  $$("[data-dm-reply]",app).forEach(b=>b.onclick=()=>dmReplied(b.dataset.dmReply));
+  $$("[data-dm-close]",app).forEach(b=>b.onclick=()=>savePatch(b.dataset.dmClose,{dmClosed:true}));
+  $$("[data-dm-reopen]",app).forEach(b=>b.onclick=()=>savePatch(b.dataset.dmReopen,{dmClosed:false}));
+  $$("[data-dm-date]",app).forEach(el=>el.onchange=()=>{ if(isDate(el.value)) savePatch(el.dataset.dmDate,{dmSentAt:el.value}); });
+  $$("[data-dmf]",app).forEach(b=>b.onclick=()=>{ S.dmF=b.dataset.dmf; render(true); });
   $$("[data-prop-add]",app).forEach(el=>el.onchange=()=>{ const c=S.candidates.find(x=>x.id===el.dataset.propAdd); if(!c||!el.value) return; const l=proposalsOf(c).slice(); if(!l.some(e=>e.event===el.value)) l.push({event:el.value,date:todayStr()}); savePatch(c.id,{eventProposals:l}); });
   $$("[data-prop-rm]",app).forEach(b=>b.onclick=()=>{ const c=S.candidates.find(x=>x.id===b.dataset.propRm); if(!c) return; savePatch(c.id,{eventProposals:proposalsOf(c).filter(e=>e.event!==b.dataset.propN)}); });
   const mar=document.getElementById("magAddRow"); if(mar) mar.onclick=addBlankMag;
