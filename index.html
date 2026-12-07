@@ -991,7 +991,7 @@ function renderDm(){
     .sort((a,b)=>(a.dmSentAt||"").localeCompare(b.dmSentAt||""));
   const rate=st.total?Math.round(st.replied/st.total*100):0;
   const rows=list.map((c,i)=>{ const d=diffDays(c.dmSentAt,todayStr()); const insta=linkHref("insta",c.instagram||c.accountName);
-    return `<tr data-row="${c.id}"${qAttr("dm",c,"")}><td class="num">${i+1}</td><td style="min-width:200px">${profileLine(c)}</td><td style="white-space:nowrap">${snsHandle(c)?`@${esc(snsHandle(c))}`:'<span class="note">—</span>'} ${insta?`<a class="lk-go" href="${esc(insta)}" target="_blank" rel="noopener" title="Instagramを開く">↗</a>`:""}</td>
+    return `<tr data-row="${c.id}"${qAttr("dm",c,"")}><td class="num stk0">${i+1}</td><td class="stk1">${profileLine(c,{pf:true})}</td><td class="ig-cell">${linkCell(c.id,"instagram",c.instagram,"insta","@ユーザー名 / URL")}</td>
       <td style="white-space:nowrap">${S.canWrite?`<input class="cell" type="date" data-dm-date="${c.id}" value="${esc(c.dmSentAt)}"/>`:esc(slash(c.dmSentAt))}</td>
       <td style="white-space:nowrap;text-align:center">${c.dmRepliedAt?`<span class="note">返信 ${esc(md(c.dmRepliedAt))}</span>`:`<span class="mz-el ${d>=7?"el-bad":d>=3?"el-warn":"el-ok"}">${d}日</span>`}</td>
       <td>${esc(c.memo||"")}</td>
@@ -1006,7 +1006,7 @@ function renderDm(){
       <div class="kpi-card"><div class="kpi-l">返信率（通算）</div><div class="kpi-v">${rate}<small style="font-size:14px">%</small></div></div></div>
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${tabs.map(([k,l,n])=>`<button class="chip${f===k?" active":""}" data-dmf="${k}">${l}<b>${n}</b></button>`).join("")}</div>
     ${qBox("dm",list.length,"名前・大学・Instagramで検索")}
-    <div class="scrollx"><table class="t"><tr><th>No</th><th>名前</th><th>Instagram</th><th>DM送信日</th><th>経過／返信</th><th>メモ</th><th></th></tr>${rows}${qNoHit("dm",7)}</table></div>
+    <div class="scrollx"><table class="t iaa-t"><tr><th class="stk0">No</th><th class="stk1">名前</th><th>Instagram</th><th>DM送信日</th><th>経過／返信</th><th>メモ</th><th></th></tr>${rows}${qNoHit("dm",7)}</table></div>
     <p class="note" style="margin-top:6px">見込み顧客の「DM送信」にチェックを入れた人が表示されます（送った日が自動で入ります。日付は直せます）。返信が来たら「返信あり → 日程調整へ」を押すと、日程調整の画面に移ります。DM送信の数はダッシュボードの「DM送信数」でも見られます。</p>`;
 }
 function renderSched(){
