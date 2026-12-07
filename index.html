@@ -200,7 +200,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .sh-name{font-size:22px;font-weight:900}.sh-name .pf{font-size:13px;color:var(--sub);font-weight:600}.sh-h{font-weight:900;font-size:15px;display:flex;gap:8px;align-items:baseline}
 .sh-a2{list-style:none;margin:0;padding:0;display:grid;gap:4px}.sh-a2 li{display:flex;gap:8px;font-size:14px;color:#9ca3af}.sh-a2 li.on{color:var(--ink);font-weight:700}.sh-a2 li span{color:#c4b5fd}.sh-a2 li.on span{color:#7c3aed}
 .sh-note{white-space:pre-wrap;line-height:1.7;font-size:14px;margin-top:6px}.sh-link{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px}
-.dm-chk{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:var(--sub);white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:2px 8px;cursor:pointer;background:#fff}.dm-chk input{margin:0;accent-color:#2563eb}.dm-chk.on{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}.dm-chk.rep{background:#ecfdf5;border-color:#6ee7b7;color:#047857}
+.dm-td{width:112px;min-width:112px;text-align:left}.dm-chk{display:inline-flex;align-items:center;justify-content:flex-start;gap:5px;width:104px;box-sizing:border-box;font-size:11px;font-weight:700;color:var(--sub);white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:2px 8px;cursor:pointer;background:#fff}.dm-chk input{margin:0;accent-color:#2563eb}.dm-chk.on{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}.dm-chk.rep{background:#ecfdf5;border-color:#6ee7b7;color:#047857}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -801,7 +801,7 @@ function renderLead(){
       : `<div class="dempty">見込み顧客はまだいません。「＋ カードを追加」から登録できます。</div>`);
   } else {
     const rows=view.map((c,i)=>`<tr class="${info[c.id]?"dup-row":""}${isNew(c)?" new-row":""}" data-search="${esc(searchText(c))}"${hidden(c)?' style="display:none"':""}>
-      <td class="num stk0">${isNew(c)?"新":i+1-pinned.length}</td><td class="stk1"><div class="name-cell">${cell(c.id,"name",fullName(c),"text","w-name")}<button class="info-btn" data-open-student="${c.id}" title="学生情報・ログを開く" tabindex="-1">ⓘ</button></div></td><td style="text-align:center">${dmCell(c)}</td><td>${cell(c.id,"furigana",fullFuri(c),"text","w-name")}</td>
+      <td class="num stk0">${isNew(c)?"新":i+1-pinned.length}</td><td class="stk1"><div class="name-cell">${cell(c.id,"name",fullName(c),"text","w-name")}<button class="info-btn" data-open-student="${c.id}" title="学生情報・ログを開く" tabindex="-1">ⓘ</button></div></td><td class="dm-td">${dmCell(c)}</td><td>${cell(c.id,"furigana",fullFuri(c),"text","w-name")}</td>
       <td>${cell(c.id,"university",c.university,"text","w-uni","uniList")}</td><td>${cell(c.id,"gradYear",c.gradYear,"text","w-s","gyList")}</td>
       <td>${cell(c.id,"club",c.club,"text","w-s","clubList")}</td><td>${cell(c.id,"route",c.route,"text","w-s","routeList")}</td>
       <td>${cell(c.id,"interview1",c.interview1,"date")}</td><td>${cell(c.id,"initialActionDate",c.initialActionDate,"date")}</td>
