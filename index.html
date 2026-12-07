@@ -538,10 +538,19 @@ function fieldPatch(cur, field, value){
   else w[field]=value;
   // マガジン：インタビュー完了以降にしたのに取材日が空なら、今日を取材日にする（経過日数の起点）
   if(field==="mzStatus" && value && !["未着手","見送り"].includes(value) && !isDate(cur.mzInterviewDate)) w.mzInterviewDate=todayStr();
+  // IAA（面談1回目）とマガジンの取材日を連動：どちらかを書く・直す・消すと、もう片方も同じ日付にする（マガジンの学生のみ）
+  if(field==="interview1" && (isDate(value)||!value) && (/マガジン/.test(cur.route||"")||isMag(cur)) && (cur.mzInterviewDate||"")!==(value||"")) {
+    if(value || cur.mzInterviewDate===cur.interview1) w.mzInterviewDate=value||"";
+  }
+  if(field==="mzInterviewDate" && (isDate(value)||!value) && (cur.interview1||"")!==(value||"")) {
+    if(value || cur.interview1===cur.mzInterviewDate) w.interview1=value||"";
+  }
+  if(field==="mzStatus" && w.mzInterviewDate && !isDate(cur.interview1)) w.interview1=w.mzInterviewDate;
   if(field==="enrolled" && value) w.declined="";
   if(field==="declined" && value) w.enrolled="";
   if(field==="proposal" && value==="イベント" && !cur.proposalDate) w.proposalDate=todayStr();
-  if(["interview1","initialActionDate","proposal"].includes(field) && cur.legacySourceStage) w.legacySourceStage="";
+  if((["interview1","initialActionDate","proposal"].includes(field)||w.interview1) && cur.legacySourceStage) w.legacySourceStage="";
+  if(cur.schedStatus && w.interview1 && field!=="interview1" && cur.schedFor==="interview1"){ w.schedStatus=""; w.schedDoneAt=todayStr(); }
   if(cur.schedStatus && value && field===cur.schedFor){ w.schedStatus=""; w.schedDoneAt=todayStr(); }
   const after={...cur,...w}; w.stage=computeStage(after);
   const same=(a,b)=>Array.isArray(a)||Array.isArray(b) ? JSON.stringify(a||[])===JSON.stringify(b||[]) : (a??"")===(b??"");
@@ -895,6 +904,7 @@ async function submitLead(){
     interview1:d.interview1||"", interview2:"", interview3:"", a2:"", dml:"", proposal:"", proposalDate:"", participationDate:"", enrolled:"", declined:"",
     memo:d.memo||"", minutes:"", eventEntries:[], initialActionDate:d.initialActionDate||"",
     contactedAt:todayStr(), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString(), updatedBy:S.me };
+  if(/マガジン/.test(data.route) && isDate(data.interview1)) data.mzInterviewDate=data.interview1;
   data.stage=computeStage(data);
   S.busy=true; render(true);
   try{ await S.db.collection("candidates").add(data); S.draft=null; S.draftMode=null; toast(`${nameOf(data)} さんを登録しました`); }
