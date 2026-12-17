@@ -201,6 +201,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .sh-a2{list-style:none;margin:0;padding:0;display:grid;gap:4px}.sh-a2 li{display:flex;gap:8px;font-size:14px;color:#9ca3af}.sh-a2 li.on{color:var(--ink);font-weight:700}.sh-a2 li span{color:#c4b5fd}.sh-a2 li.on span{color:#7c3aed}
 .sh-note{white-space:pre-wrap;line-height:1.7;font-size:14px;margin-top:6px}.sh-link{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px}
 .dm-td{width:112px;min-width:112px;text-align:left}.dm-chk{display:inline-flex;align-items:center;justify-content:flex-start;gap:5px;width:104px;box-sizing:border-box;font-size:11px;font-weight:700;color:var(--sub);white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:2px 8px;cursor:pointer;background:#fff}.dm-chk input{margin:0;accent-color:#2563eb}.dm-chk.on{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}.dm-chk.rep{background:#ecfdf5;border-color:#6ee7b7;color:#047857}
+.prog-bar{flex-wrap:wrap;gap:6px;margin-bottom:8px}.prog-bar .chip b{margin-left:4px}
 .rg-tag{display:inline-block;font-size:10.5px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:999px;background:#eef2ff;color:#4338ca;white-space:nowrap}.rg-tag.off{background:#f3f4f6;color:#9ca3af;font-weight:600}.rg-line{min-height:16px;margin-top:3px;padding-left:2px}.pl-rg{margin:1px 0 2px;line-height:1}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
@@ -1199,14 +1200,21 @@ function renderMtgStep(list){
     || `<tr class="empty-row"><td colspan="7">面談中の候補者はいません</td></tr>`;
   return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","Instagram","ネクストアクション","イベント提案","⑦見送り"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
+// IAAの進捗での絞り込み：[項目, 進捗の表示名]
+const IAA_PROG=[["interview1","面談1回目"],["interview2","面談2回目"],["interview3","面談3回目"],["a2","①A2基準達成"],["dml","②DML動画配布"],["proposal","③提案"],["proposalDate","④提案日"],["participationDate","⑤参加"],["enrolled","⑥入会"],["declined","⑦見送り"]];
 function renderMtg(){
-  const all=applySort(mine().filter(isIaa).filter(c=>!S.iaaRegion||regionOf(c.university)===S.iaaRegion), S.iaaSort);
+  const pool=mine().filter(isIaa).filter(c=>!S.iaaRegion||regionOf(c.university)===S.iaaRegion);
+  const pf=S.iaaProg||"", pm=S.iaaProgMode||"reach";
+  const progHit=(c,k)=> pm==="now" ? computeStatus(c)===IAA_PROG.find(x=>x[0]===k)[1] : !!c[k];
+  const all=applySort(pool.filter(c=>!pf||progHit(c,pf)), S.iaaSort);
+  const progBar=`<div class="toolbar prog-bar"><span class="note" style="font-weight:700">進捗</span><div class="seg"><button data-iaa-pm="reach" class="${pm==="reach"?"active":""}" title="その段階まで進んだ人（今はもっと先に進んでいる人も含む）">到達した人</button><button data-iaa-pm="now" class="${pm==="now"?"active":""}" title="今の進捗がちょうどその段階の人">今この段階の人</button></div>
+    <button class="chip${!pf?" active":""}" data-iaa-prog="">すべて<b>${pool.length}</b></button>${IAA_PROG.map(([k,l])=>`<button class="chip${pf===k?" active":""}" data-iaa-prog="${k}">${l}<b>${pool.filter(c=>progHit(c,k)).length}</b></button>`).join("")}</div>`;
   const ws=words(S.q.iaa); const matched=ws.length?all.filter(c=>wordsMatch(ws,qText(c))):all;
   const list=matched.slice(0,(S.limit&&S.limit.iaa)||PAGE);
   S.iaaMore=moreRow("iaa",list.length,matched.length,15);
   const dinfo=dupInfo(S.candidates); const dups=all.filter(c=>dinfo[c.id]);
   const dupStrip=dups.length?`<div class="alert-strip">⚠ 他の登録と重複しているIAAの人が${dups.length}人います：${dups.slice(0,12).map(c=>`<button data-iaa-dup="${esc(nameOf(c))}">${esc(nameOf(c))}（${esc(ownersLabel(dinfo[c.id].others.filter(o=>o.ownerUid!==S.me))||"自分")}）</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}人</span>`:""}</div>`:"";
-  return datalist("propList",M().proposals)+qBoxR("iaa",matched.length,all.length)+dupStrip+
+  return datalist("propList",M().proposals)+qBoxR("iaa",matched.length,all.length)+progBar+dupStrip+
     `<div class="toolbar"><div class="seg"><button data-iaa-mode="list" class="${S.iaaMode==="list"?"active":""}" title="面談1回目〜⑥入会の列に日付を直接入力">一覧入力</button><button data-iaa-mode="step" class="${S.iaaMode==="step"?"active":""}" title="次のステップに日付を打って確定すると次へ進む">ステップ入力</button></div>
     <label class="filter">地域<select data-iaa-region><option value="">すべて</option>${REGION_OPTIONS.map(r=>`<option${S.iaaRegion===r?" selected":""}>${r}</option>`).join("")}</select></label>
     <div class="grow"></div>${sortBar(S.iaaSort,[["name","名前"],["interview1","面談日"],["gradYear","年卒"],["status","ステータス"]],"data-iaa-sort")}</div>`+
@@ -2022,6 +2030,8 @@ function bindApp(){
   if(ls) bindLiveSearch(ls, v=>{ S.leadQuery=v; S.limit={...(S.limit||{}),lead:PAGE}; });
   $$("[data-lead-filter]",app).forEach(s=>s.onchange=()=>{ S.leadFilter={...S.leadFilter,[s.dataset.leadFilter]:s.value}; render(true); });
   $$("[data-lead-filter-clear]",app).forEach(b=>b.onclick=()=>{ S.leadFilter={}; render(true); });
+  $$("[data-iaa-prog]",app).forEach(b=>b.onclick=()=>{ S.iaaProg=b.dataset.iaaProg; S.limit={...(S.limit||{}),iaa:PAGE}; render(true); });
+  $$("[data-iaa-pm]",app).forEach(b=>b.onclick=()=>{ S.iaaProgMode=b.dataset.iaaPm; render(true); });
   $$("[data-iaa-region]",app).forEach(s=>s.onchange=()=>{ S.iaaRegion=s.value; S.limit={...(S.limit||{}),iaa:PAGE}; render(true); });
   // 大学名を打つと、その場で下の地域を更新（保存を待たない）
   $$('[data-field="university"]',app).forEach(inp=>inp.addEventListener("input",()=>{ const box=app.querySelector(`[data-rg="${inp.dataset.id}"]`); if(box) box.innerHTML=regionTag({university:inp.value.trim()}); }));
