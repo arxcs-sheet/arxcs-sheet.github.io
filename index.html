@@ -201,6 +201,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .sh-a2{list-style:none;margin:0;padding:0;display:grid;gap:4px}.sh-a2 li{display:flex;gap:8px;font-size:14px;color:#9ca3af}.sh-a2 li.on{color:var(--ink);font-weight:700}.sh-a2 li span{color:#c4b5fd}.sh-a2 li.on span{color:#7c3aed}
 .sh-note{white-space:pre-wrap;line-height:1.7;font-size:14px;margin-top:6px}.sh-link{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px}
 .dm-td{width:112px;min-width:112px;text-align:left}.dm-chk{display:inline-flex;align-items:center;justify-content:flex-start;gap:5px;width:104px;box-sizing:border-box;font-size:11px;font-weight:700;color:var(--sub);white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:2px 8px;cursor:pointer;background:#fff}.dm-chk input{margin:0;accent-color:#2563eb}.dm-chk.on{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}.dm-chk.rep{background:#ecfdf5;border-color:#6ee7b7;color:#047857}
+.rg-tag{display:inline-block;font-size:10.5px;font-weight:700;line-height:1.5;padding:0 7px;border-radius:999px;background:#eef2ff;color:#4338ca;white-space:nowrap}.rg-tag.off{background:#f3f4f6;color:#9ca3af;font-weight:600}.rg-line{min-height:16px;margin-top:3px;padding-left:2px}.pl-rg{margin:1px 0 2px;line-height:1}
 .t.mag-t td{vertical-align:middle}.mag-t .w-link{min-width:150px}
 .pill.s-⑥入会{background:#dcfce7;color:#166534}.pill.s-⑦見送り{background:#f3f4f6;color:#6b7280}.pill.s-イベント{background:#fef3c7;color:#92400e}
 .profile .n{font-weight:900;font-size:13px}.profile .f{font-size:10px;color:var(--sub)}
@@ -421,7 +422,45 @@ const nameKey = c => fullName(c).normalize("NFKC").replace(/[\s　]+/g,"").toLow
 const normHandle = s => (s||"").trim().replace(/^[@＠]+/,"").toLowerCase();
 function splitName(v){ const t=String(v||"").trim().replace(/　/g," ").replace(/\s+/g," "); if(!t) return ["",""]; const i=t.indexOf(" "); return i<0?[t,""]:[t.slice(0,i),t.slice(i+1)]; }
 let regionCache={m:null,map:null};
-function regionOf(u){ if(!u) return ""; const m=M(); if(regionCache.m!==m){ regionCache={m,map:new Map(m.universities.map(o=>[o.name,o.region||"未設定"]))}; } return regionCache.map.get(u)||"未設定"; }
+/* 大学名 → 地域。①管理画面の大学一覧（完全一致）②表記ゆれ（「同志社」「慶応」「白鴎大学」など）を一覧の大学に寄せる
+   ③大学名に入っている都道府県・都市名 ④よく出る大学の内蔵リスト ⑤英字・「海外」「アメリカ」などは海外。どれにも当たらなければ「未設定」 */
+const PREF_REGION=(()=>{ const R={
+  "北海道":"北海道,札幌,小樽,函館,旭川,釧路,帯広,北見,室蘭,苫小牧,北翔,道都",
+  "東北":"青森,岩手,宮城,秋田,山形,福島,仙台,盛岡,弘前,八戸,会津,郡山,いわき,東北",
+  "関東":"茨城,栃木,群馬,埼玉,千葉,東京,神奈川,横浜,川崎,湘南,鎌倉,相模,八王子,宇都宮,高崎,前橋,水戸,つくば,筑波,土浦,足利,浦和,大宮,川越,所沢,船橋,柏,多摩,立川,武蔵,国立",
+  "中部":"新潟,富山,石川,福井,山梨,長野,岐阜,静岡,愛知,名古屋,金沢,浜松,松本,信州,北陸,中京,豊橋,岡崎,沼津,長岡,甲府,上越",
+  "近畿":"三重,滋賀,京都,大阪,兵庫,奈良,和歌山,神戸,姫路,びわこ,琵琶湖,関西,近畿,阪南,堺,西宮,芦屋,尼崎,伊勢,四日市,天理,大津,摂南,阪神",
+  "中国":"鳥取,島根,岡山,広島,山口,倉敷,くらしき,福山,下関,米子,出雲,呉,環太平洋",
+  "四国":"徳島,香川,愛媛,高知,松山,高松,四国,鳴門",
+  "九州・沖縄":"福岡,佐賀,長崎,熊本,大分,宮崎,鹿児島,沖縄,北九州,久留米,鹿屋,別府,那覇,九州,西南,琉球,名桜"};
+  const out=[]; Object.entries(R).forEach(([r,ks])=>ks.split(",").forEach(k=>out.push([k,r]))); return out.sort((a,b)=>b[0].length-a[0].length); })();
+const UNI_REGION_EXTRA={"早稲田":"関東","慶應":"関東","慶応":"関東","明治":"関東","青山学院":"関東","立教":"関東","中央":"関東","法政":"関東","上智":"関東","学習院":"関東","一橋":"関東","ひとつばし":"関東","日本体育":"関東","日体":"関東","国士舘":"関東","順天堂":"関東","東洋":"関東","駒澤":"関東","駒沢":"関東","専修":"関東","日本大学":"関東","日大":"関東","大東文化":"関東","帝京":"関東","東海":"関東","共栄":"関東","育英":"関東","尚美学園":"関東","大正大学":"関東","開智国際":"関東","西武文理":"関東","西部文理":"関東","二松学舎":"関東","二松學舍":"関東","國學院":"関東","国学院":"関東","成蹊":"関東","成城":"関東","明星":"関東","桜美林":"関東","白鷗":"関東","白鴎":"関東","上武":"関東","麗澤":"関東","流通経済":"関東","拓殖":"関東","亜細亜":"関東","玉川":"関東","杏林":"関東","創価":"関東","獨協":"関東","作新":"関東","城西":"関東","駿河台":"関東","立正":"関東","文教":"関東","淑徳":"関東","常磐":"関東","明海":"関東","神田外語":"関東",
+  "同志社":"近畿","立命館":"近畿","関西学院":"近畿","甲南":"近畿","龍谷":"近畿","追手門":"近畿","桃山学院":"近畿","帝塚山":"近畿","大和大学":"近畿","大谷":"近畿","履正社":"近畿","武庫川":"近畿","流通科学":"近畿",
+  "南山":"中部","名城":"中部","中京":"中部","至学館":"中部","常葉":"中部","山梨学院":"中部",
+  "立命館アジア太平洋":"九州・沖縄","西南学院":"九州・沖縄","日本経済大学":"九州・沖縄","日本文理":"九州・沖縄"};
+const UNI_EXTRA_KEYS=Object.keys(UNI_REGION_EXTRA).sort((a,b)=>b.length-a.length);
+const uniNorm=u=>String(u||"").normalize("NFKC").replace(/[\s　]+/g,"").replace(/慶応/g,"慶應").replace(/白鴎/g,"白鷗").replace(/二松学舎/g,"二松學舍").replace(/[（(].*?[)）]/g,"").replace(/(大学院|大学|短期大学部?|専門学校)$/,"");
+function guessRegion(u){
+  const raw=String(u||"").trim(); if(!raw) return "";
+  if(/[A-Za-z]{3,}/.test(raw) && !/[ぁ-んァ-ヶ一-龠]/.test(raw)) return "海外";
+  if(/海外|アメリカ|米国|台湾|韓国|中国の|イギリス|カナダ|オーストラリア|大學/.test(raw)) return "海外";
+  const n=raw.normalize("NFKC").replace(/[\s　]+/g,"");
+  for(const k of UNI_EXTRA_KEYS) if(n.includes(k)) return UNI_REGION_EXTRA[k];
+  for(const [k,r] of PREF_REGION) if(n.includes(k)) return r;
+  return "";
+}
+function regionOf(u){ if(!u) return ""; const m=M();
+  if(regionCache.m!==m){ const map=new Map(m.universities.map(o=>[o.name,o.region||"未設定"])); const norm=new Map();
+    m.universities.forEach(o=>{ if(o.region&&o.region!=="未設定"){ const k=uniNorm(o.name); if(k&&!norm.has(k)) norm.set(k,o.region); } });
+    regionCache={m,map,norm,memo:new Map()}; }
+  const hit=regionCache.map.get(u); if(hit&&hit!=="未設定") return hit;
+  if(regionCache.memo.has(u)) return regionCache.memo.get(u);
+  const k=uniNorm(u); let r=k?regionCache.norm.get(k):"";
+  if(!r) r=guessRegion(u);
+  if(!r && k.length>=2){ const hits=new Set(); for(const [nk,nr] of regionCache.norm){ if(nk.startsWith(k)||(nk.length>=3&&k.startsWith(nk))) hits.add(nr); } if(hits.size===1) r=[...hits][0]; }
+  r=r||"未設定"; regionCache.memo.set(u,r); return r; }
+// 大学名の下に出す地域ラベル
+const regionTag = c => c.university ? `<span class="rg-tag${regionOf(c.university)==="未設定"?" off":""}" title="大学名から自動で判定した地域">${esc(regionOf(c.university))}</span>` : "";
 let memberCache={src:null,map:null};
 function uniNames(){ return M().universities.map(u=>u.name); }
 function alertDaysFor(st){ const a=M().alert||{}; return (a.byStatus&&a.byStatus[st]) || a.default || 10; }
@@ -510,9 +549,10 @@ function profileLine(c, opt){
   const meta=[c.university,c.gradYear,c.club].filter(Boolean).join("・");
   const nameRow=`<div class="pl1"><span class="pn" data-open-student="${c.id}" title="学生情報・ログを開く">${esc(nameOf(c)||"（名前未入力）")}</span>${fullFuri(c)?`<span class="pf" title="${esc(fullFuri(c))}">${esc(fullFuri(c))}</span>`:""}</div>`;
   const metaRow=meta?`<div class="pm" title="${esc(meta)}">${esc(meta)}</div>`:"";
+  const rgRow=(opt&&opt.pf)?`<div class="pl-rg">${regionTag(c)||'<span class="rg-tag off">地域未設定</span>'}</div>`:"";
   if(!(opt&&opt.pf)) return `<div class="pline">${nameRow}${metaRow}</div>`;
   // IAA用：名前・ふりがな／大学・学年・部活／［ポートフォリオ］［A2 n/10］［重複］ の3段で、どの行も同じ位置にそろえる
-  return `<div class="pline pline-iaa">${nameRow}${metaRow}${pfAct(c,opt.dup)}</div>`;
+  return `<div class="pline pline-iaa">${nameRow}${metaRow}${rgRow}${pfAct(c,opt.dup)}</div>`;
 }
 function pfAct(c, dup){
   const n=a2Checked(c).length;
@@ -721,9 +761,10 @@ async function apoStep(w, m, d){
 }
 
 /* ================== 画面：見込み顧客 ================== */
-const LEAD_FILTERS=[["university","大学",()=>uniNames()],["gradYear","学年",()=>M().gradYears],["club","部活",()=>M().clubs],["route","ルート",()=>M().routes]];
+const LEAD_FILTERS=[["university","大学",()=>uniNames()],["region","地域",()=>REGION_OPTIONS],["gradYear","学年",()=>M().gradYears],["club","部活",()=>M().clubs],["route","ルート",()=>M().routes]];
 const LEAD_SEARCH=["lastName","firstName","lastNameFurigana","firstNameFurigana","university","gradYear","club","route","accountName","memo"];
-const searchText = c => LEAD_SEARCH.map(f=>c[f]||"").join("").toLowerCase();
+const searchText = c => (LEAD_SEARCH.map(f=>c[f]||"").join("")+regionOf(c.university)).toLowerCase();
+const fval = (c,k) => k==="region" ? regionOf(c.university) : c[k];
 const words = q => (q||"").trim().toLowerCase().split(/\s+/).filter(Boolean);
 function wordMatch(w, t){ if(t.includes(w)) return true; const n=w.length, r=Array(n+1).fill(false); r[0]=true;
   for(let e=2;e<=n;e++) for(let s=0;s<=e-2;s++){ if(r[s] && t.includes(w.slice(s,e))){ r[e]=true; break; } } return r[n]; }
@@ -778,7 +819,7 @@ function renderLead(){
   const f=S.leadFilter||{};
   S.pinned=S.pinned||[];
   const pinned=S.pinned.map(id=>base.find(c=>c.id===id)).filter(Boolean);
-  const list=[...pinned, ...applySort(base.filter(c=>!S.pinned.includes(c.id) && LEAD_FILTERS.every(([k])=>!f[k]||c[k]===f[k])), S.leadSort)];
+  const list=[...pinned, ...applySort(base.filter(c=>!S.pinned.includes(c.id) && LEAD_FILTERS.every(([k])=>!f[k]||fval(c,k)===f[k])), S.leadSort)];
   const isNew=c=>S.pinned.includes(c.id);
   const ws=words(S.leadQuery);
   const matched=list.filter(c=>isNew(c) || !ws.length || wordsMatch(ws, searchText(c)));
@@ -786,7 +827,7 @@ function renderLead(){
   const lim=(S.limit&&S.limit.lead)||PAGE;
   const view=matched.slice(0, lim);
   const hidden=()=>false;
-  const filters=LEAD_FILTERS.map(([k,l,master])=>{ const known=new Set(master()); const extra=[...new Set(base.map(c=>c[k]).filter(v=>v&&!known.has(v)))].sort((a,b)=>a.localeCompare(b,"ja"));
+  const filters=LEAD_FILTERS.map(([k,l,master])=>{ const known=new Set(master()); const extra=[...new Set(base.map(c=>fval(c,k)).filter(v=>v&&!known.has(v)))].sort((a,b)=>a.localeCompare(b,"ja"));
     return `<label class="filter">${l}<select data-lead-filter="${k}"><option value="">すべて</option>${[...master(),...extra].map(o=>`<option value="${esc(o)}"${o===f[k]?" selected":""}>${esc(o)}</option>`).join("")}</select></label>`; }).join("");
   const anyF=LEAD_FILTERS.some(([k])=>f[k]);
   const dups=list.filter(c=>info[c.id]);
@@ -799,7 +840,7 @@ function renderLead(){
       <label class="cf"><span>氏名（姓と名はスペースで区切る）</span>${cell(c.id,"name",fullName(c),"text","")}</label>
       <div class="lcard-grid">
         <label class="cf"><span>ふりがな</span>${cell(c.id,"furigana",fullFuri(c))}</label>
-        <label class="cf"><span>大学</span>${cell(c.id,"university",c.university,"text","","uniList")}</label><label class="cf"><span>学年</span>${cell(c.id,"gradYear",c.gradYear,"text","","gyList")}</label>
+        <label class="cf"><span>大学</span>${cell(c.id,"university",c.university,"text","","uniList")}<div class="rg-line" data-rg="${c.id}">${regionTag(c)}</div></label><label class="cf"><span>学年</span>${cell(c.id,"gradYear",c.gradYear,"text","","gyList")}</label>
         <label class="cf"><span>部活</span>${cell(c.id,"club",c.club,"text","","clubList")}</label><label class="cf"><span>ルート</span>${cell(c.id,"route",c.route,"text","","routeList")}</label>
         <label class="cf"><span>IAA（面談1回目）</span>${cell(c.id,"interview1",c.interview1,"date")}</label><label class="cf"><span>イベント</span>${cell(c.id,"initialActionDate",c.initialActionDate,"date")}</label>
       </div><label class="cf"><span>メモ</span>${cell(c.id,"memo",c.memo)}</label>
@@ -811,7 +852,7 @@ function renderLead(){
   } else {
     const rows=view.map((c,i)=>`<tr class="${info[c.id]?"dup-row":""}${isNew(c)?" new-row":""}" data-search="${esc(searchText(c))}"${hidden(c)?' style="display:none"':""}>
       <td class="num stk0">${isNew(c)?"新":i+1-pinned.length}</td><td class="stk1"><div class="name-cell">${cell(c.id,"name",fullName(c),"text","w-name")}<button class="info-btn" data-open-student="${c.id}" title="学生情報・ログを開く" tabindex="-1">ⓘ</button></div></td><td class="dm-td">${dmCell(c)}</td><td>${cell(c.id,"furigana",fullFuri(c),"text","w-name")}</td>
-      <td>${cell(c.id,"university",c.university,"text","w-uni","uniList")}</td><td>${cell(c.id,"gradYear",c.gradYear,"text","w-s","gyList")}</td>
+      <td class="uni-td">${cell(c.id,"university",c.university,"text","w-uni","uniList")}<div class="rg-line" data-rg="${c.id}">${regionTag(c)}</div></td><td>${cell(c.id,"gradYear",c.gradYear,"text","w-s","gyList")}</td>
       <td>${cell(c.id,"club",c.club,"text","w-s","clubList")}</td><td>${cell(c.id,"route",c.route,"text","w-s","routeList")}</td>
       <td>${cell(c.id,"interview1",c.interview1,"date")}</td><td>${cell(c.id,"initialActionDate",c.initialActionDate,"date")}</td>
       <td>${cell(c.id,"memo",c.memo,"text","w-memo")}</td>
@@ -938,7 +979,7 @@ function bindFurigana(nameEl, furiEl, onUpdate){
 /* ================== 各シート共通の検索 ================== */
 // 行に data-qs（検索用の文字）を持たせ、入力のたびに表示/非表示だけ切り替える（日本語入力の変換を途切れさせない）
 S.q = S.q || {};
-function qText(c, extra){ return [fullName(c), fullName(c).replace(/\s/g,""), c.lastNameFurigana, c.firstNameFurigana, c.university, c.gradYear, c.club, c.route, c.accountName, c.instagram, c.memo, c.schedNote, c.proposal, ownerOf(c), computeStatus(c), c.mzNote, c.portfolioNote, extra||""].join(" ").toLowerCase(); }
+function qText(c, extra){ return [fullName(c), fullName(c).replace(/\s/g,""), c.lastNameFurigana, c.firstNameFurigana, c.university, regionOf(c.university), c.gradYear, c.club, c.route, c.accountName, c.instagram, c.memo, c.schedNote, c.proposal, ownerOf(c), computeStatus(c), c.mzNote, c.portfolioNote, extra||""].join(" ").toLowerCase(); }
 function qAttr(key, c, extra){ const t=qText(c,extra); const ws=words(S.q[key]); return ` data-qk="${key}" data-qs="${esc(t)}"${ws.length&&!wordsMatch(ws,t)?' style="display:none"':""}`; }
 function qBox(key, total, ph){
   const ws=words(S.q[key]);
@@ -1159,7 +1200,7 @@ function renderMtgStep(list){
   return `<div class="scrollx"><table class="t iaa-t"><tr>${["No","名前","進捗","Instagram","ネクストアクション","イベント提案","⑦見送り"].map((h,i)=>`<th${i===0?' class="stk0"':i===1?' class="stk1"':""}>${h}</th>`).join("")}</tr>${rows}${S.iaaMore||""}</table></div>`;
 }
 function renderMtg(){
-  const all=applySort(mine().filter(isIaa), S.iaaSort);
+  const all=applySort(mine().filter(isIaa).filter(c=>!S.iaaRegion||regionOf(c.university)===S.iaaRegion), S.iaaSort);
   const ws=words(S.q.iaa); const matched=ws.length?all.filter(c=>wordsMatch(ws,qText(c))):all;
   const list=matched.slice(0,(S.limit&&S.limit.iaa)||PAGE);
   S.iaaMore=moreRow("iaa",list.length,matched.length,15);
@@ -1167,6 +1208,7 @@ function renderMtg(){
   const dupStrip=dups.length?`<div class="alert-strip">⚠ 他の登録と重複しているIAAの人が${dups.length}人います：${dups.slice(0,12).map(c=>`<button data-iaa-dup="${esc(nameOf(c))}">${esc(nameOf(c))}（${esc(ownersLabel(dinfo[c.id].others.filter(o=>o.ownerUid!==S.me))||"自分")}）</button>`).join("")}${dups.length>12?`<span>ほか${dups.length-12}人</span>`:""}</div>`:"";
   return datalist("propList",M().proposals)+qBoxR("iaa",matched.length,all.length)+dupStrip+
     `<div class="toolbar"><div class="seg"><button data-iaa-mode="list" class="${S.iaaMode==="list"?"active":""}" title="面談1回目〜⑥入会の列に日付を直接入力">一覧入力</button><button data-iaa-mode="step" class="${S.iaaMode==="step"?"active":""}" title="次のステップに日付を打って確定すると次へ進む">ステップ入力</button></div>
+    <label class="filter">地域<select data-iaa-region><option value="">すべて</option>${REGION_OPTIONS.map(r=>`<option${S.iaaRegion===r?" selected":""}>${r}</option>`).join("")}</select></label>
     <div class="grow"></div>${sortBar(S.iaaSort,[["name","名前"],["interview1","面談日"],["gradYear","年卒"],["status","ステータス"]],"data-iaa-sort")}</div>`+
     (S.iaaMode==="step"?renderMtgStep(list):renderMtgList(list));
 }
@@ -1980,6 +2022,9 @@ function bindApp(){
   if(ls) bindLiveSearch(ls, v=>{ S.leadQuery=v; S.limit={...(S.limit||{}),lead:PAGE}; });
   $$("[data-lead-filter]",app).forEach(s=>s.onchange=()=>{ S.leadFilter={...S.leadFilter,[s.dataset.leadFilter]:s.value}; render(true); });
   $$("[data-lead-filter-clear]",app).forEach(b=>b.onclick=()=>{ S.leadFilter={}; render(true); });
+  $$("[data-iaa-region]",app).forEach(s=>s.onchange=()=>{ S.iaaRegion=s.value; S.limit={...(S.limit||{}),iaa:PAGE}; render(true); });
+  // 大学名を打つと、その場で下の地域を更新（保存を待たない）
+  $$('[data-field="university"]',app).forEach(inp=>inp.addEventListener("input",()=>{ const box=app.querySelector(`[data-rg="${inp.dataset.id}"]`); if(box) box.innerHTML=regionTag({university:inp.value.trim()}); }));
   $$("[data-lead-sort]",app).forEach(b=>b.onclick=()=>{ S.leadSort=toggleSort(S.leadSort,b.dataset.leadSort); render(true); });
   $$("[data-iaa-sort]",app).forEach(b=>b.onclick=()=>{ S.iaaSort=toggleSort(S.iaaSort,b.dataset.iaaSort); render(true); });
   $$("[data-lead-view]",app).forEach(b=>b.onclick=()=>{ S.leadView=b.dataset.leadView; if(S.draftMode==="row"){ S.draft=null; S.draftMode=null; } render(true); });
