@@ -228,6 +228,7 @@ tr.row-⑥入会 td{background:#f4fbf6}tr.row-⑦見送り td{background:#f8f8f8
 .pline{min-width:150px;max-width:230px}
 .pl1{white-space:nowrap;display:flex;align-items:baseline;gap:6px}
 .pn{font-weight:900;font-size:13px}
+.ne-btn{border:0;background:transparent;color:#9ca3af;font-size:12px;padding:0 2px;cursor:pointer;line-height:1}.ne-btn:hover{color:var(--ink,#111)}.name-edit{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.name-edit .cell{width:96px;min-width:96px}
 .pf{font-size:10px;color:var(--sub)}
 .pdup{margin-top:3px}.pdup .badge{font-size:9px;padding:1px 6px;min-width:0}
 .iaa-t tr.dup-row td.stk0,.iaa-t tr.dup-row td.stk1{background:#fff5f4}
@@ -548,7 +549,10 @@ const pill = st => st ? `<span class="pill s-${esc(st)}">${esc(st)}</span>` : `<
 // IAA用：名前・ふりがなを横1行、大学などをその下に1行（はみ出す分は「…」）
 function profileLine(c, opt){
   const meta=[c.university,c.gradYear,c.club].filter(Boolean).join("・");
-  const nameRow=`<div class="pl1"><span class="pn" data-open-student="${c.id}" title="学生情報・ログを開く">${esc(nameOf(c)||"（名前未入力）")}</span>${fullFuri(c)?`<span class="pf" title="${esc(fullFuri(c))}">${esc(fullFuri(c))}</span>`:""}</div>`;
+  const canName=S.canWrite && (c.ownerUid===S.me || S.isAdmin);
+  // 名前の変更：✎ を押すと、その場で氏名・ふりがなを直せる（IAA・日程調整・DM送信など）
+  if(canName && S.nameEdit===c.id) return `<div class="pline${opt&&opt.pf?" pline-iaa":""}"><div class="name-edit">${cell(c.id,"name",fullName(c),"text","w-name ne-name")}${cell(c.id,"furigana",fullFuri(c),"text","w-name ne-furi")}<button class="btn sm primary" data-name-done title="閉じる（Enterでも閉じます）">完了</button></div><div class="note" style="font-size:10px">氏名・ふりがなは姓と名の間にスペース</div></div>`;
+  const nameRow=`<div class="pl1"><span class="pn" data-open-student="${c.id}" title="学生情報・ログを開く">${esc(nameOf(c)||"（名前未入力）")}</span>${canName?`<button class="ne-btn" data-name-edit="${c.id}" tabindex="-1" title="名前を変更">✎</button>`:""}${fullFuri(c)?`<span class="pf" title="${esc(fullFuri(c))}">${esc(fullFuri(c))}</span>`:""}</div>`;
   const metaRow=meta?`<div class="pm" title="${esc(meta)}">${esc(meta)}</div>`:"";
   const rgRow=(opt&&opt.pf)?`<div class="pl-rg">${regionTag(c)||'<span class="rg-tag off">地域未設定</span>'}</div>`:"";
   if(!(opt&&opt.pf)) return `<div class="pline">${nameRow}${metaRow}</div>`;
@@ -2030,6 +2034,9 @@ function bindApp(){
   if(ls) bindLiveSearch(ls, v=>{ S.leadQuery=v; S.limit={...(S.limit||{}),lead:PAGE}; });
   $$("[data-lead-filter]",app).forEach(s=>s.onchange=()=>{ S.leadFilter={...S.leadFilter,[s.dataset.leadFilter]:s.value}; render(true); });
   $$("[data-lead-filter-clear]",app).forEach(b=>b.onclick=()=>{ S.leadFilter={}; render(true); });
+  $$("[data-name-edit]",app).forEach(b=>b.onclick=e=>{ e.stopPropagation(); S.nameEdit=b.dataset.nameEdit; render(true); const i=app.querySelector(`.ne-name[data-id="${S.nameEdit}"]`); if(i){ i.focus(); i.select(); } });
+  $$("[data-name-done]",app).forEach(b=>b.onclick=()=>{ const a=document.activeElement; if(a&&a.blur) a.blur(); setTimeout(()=>{ S.nameEdit=null; render(true); },60); });
+  $$(".name-edit input",app).forEach(i=>i.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key==="Escape"){ e.preventDefault(); i.blur(); setTimeout(()=>{ S.nameEdit=null; render(true); },60); } }));
   $$("[data-iaa-prog]",app).forEach(b=>b.onclick=()=>{ S.iaaProg=b.dataset.iaaProg; S.limit={...(S.limit||{}),iaa:PAGE}; render(true); });
   $$("[data-iaa-pm]",app).forEach(b=>b.onclick=()=>{ S.iaaProgMode=b.dataset.iaaPm; render(true); });
   $$("[data-iaa-region]",app).forEach(s=>s.onchange=()=>{ S.iaaRegion=s.value; S.limit={...(S.limit||{}),iaa:PAGE}; render(true); });
