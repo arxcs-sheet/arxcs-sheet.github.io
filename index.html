@@ -202,6 +202,12 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .sh-note{white-space:pre-wrap;line-height:1.7;font-size:14px;margin-top:6px}.sh-link{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px}
 .dm-td{width:112px;min-width:112px;text-align:left}.dm-chk{display:inline-flex;align-items:center;justify-content:flex-start;gap:5px;width:104px;box-sizing:border-box;font-size:11px;font-weight:700;color:var(--sub);white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:2px 8px;cursor:pointer;background:#fff}.dm-chk input{margin:0;accent-color:#2563eb}.dm-chk.on{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8}.dm-chk.rep{background:#ecfdf5;border-color:#6ee7b7;color:#047857}
 .prog-bar{flex-wrap:wrap;gap:6px;margin-bottom:8px}.prog-bar .chip b{margin-left:4px}
+.addform.ev-add{display:block}.ev-add-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px}.ev-step{display:flex;gap:10px;align-items:flex-start;margin:8px 0;flex-wrap:wrap}
+.ev-no{flex:none;width:20px;height:20px;border-radius:999px;background:#111;color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;margin-top:5px}
+.ev-search{position:relative;width:340px;max-width:100%}.ev-search input{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px;background:#fff}
+.ev-res{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.12);z-index:30;max-height:340px;overflow:auto;padding:4px}.ev-res.open{display:block}
+.ev-hit{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px;flex-wrap:wrap}.ev-hit span{color:var(--sub);font-size:11px}.ev-hit .ev-hs{margin-left:auto}.ev-hit.act,.ev-hit:hover{background:#f3f4f6}.ev-hit.done{opacity:.5}.ev-hit em{font-style:normal;font-size:10px;color:#047857;font-weight:700}
+.ev-ppl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;flex:1}.ev-p{display:inline-flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:999px;padding:4px 6px 4px 12px;font-size:12px;font-weight:700}.ev-p small{opacity:.7;font-weight:500}.ev-p button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;width:18px;height:18px;cursor:pointer;line-height:1;padding:0}
 .ref-box{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:10.5px;font-weight:700;border-radius:8px;padding:2px 7px;white-space:nowrap;width:max-content}.ref-box small{font-weight:600;opacity:.75}.ref-box.wait{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}.ref-box.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}.ref-box.ng{background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb}
 .ref-x{border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;font-size:10.5px;padding:0}.ref-sel{margin-top:4px;font-size:11px;max-width:130px;border-color:#fdba74!important;background:#fff7ed}
 .ref-step{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;font-weight:700;color:var(--sub);margin:6px 0 2px}.ref-step .ref-box,.ref-step .ref-sel{margin-top:0}
@@ -1249,9 +1255,13 @@ function renderEvent(){
   const total=people.reduce((a,c)=>a+eventsOf(c).filter(e=>e.event&&(!filter||e.event===filter)).length,0);
   const mineNamed=mine().filter(c=>fullName(c)).sort((a,b)=>(fullFuri(a)||fullName(a)).localeCompare(fullFuri(b)||fullName(b),"ja"));
   const pick=S.evPick||[];
-  return (S.canWrite?`<div class="addform"><b>参加を登録</b><select id="evPerson"><option value="">名前を選択</option>${mineNamed.map(c=>`<option value="${c.id}">${esc(fullName(c))}（${esc([c.university,c.gradYear].filter(Boolean).join("・"))}）</option>`).join("")}</select>
-    <div class="evchips">${EV.map(e=>`<button class="evchip${pick.includes(e)?" on":""}" data-evpick="${esc(e)}">${pick.includes(e)?"✓ ":""}${esc(e)}</button>`).join("")}</div><button class="btn primary" id="evAddBtn">追加</button>
-    ${EV.length?`<span class="note">イベントは複数選べます</span>`:`<span class="note">イベントは「管理」タブの「イベント」で登録できます</span>`}</div>`:"")+
+  const ppl=(S.evPeople||[]).map(id=>S.candidates.find(x=>x.id===id)).filter(Boolean);
+  return (S.canWrite?`<div class="addform ev-add"><div class="ev-add-h"><b>参加を登録</b><span class="note">IAAの学生を検索して選び（何人でも）、参加したイベントを選んで「追加」</span></div>
+    <div class="ev-step"><span class="ev-no">1</span><div class="ev-search"><input id="evQ" value="${esc(S.evQ||"")}" placeholder="IAAの学生を検索（名前・ふりがな・大学・Instagram）" autocomplete="off"/><div id="evRes" class="ev-res"></div></div>
+      <div class="ev-ppl">${ppl.length?ppl.map(c=>`<span class="ev-p">${esc(fullName(c)||nameOf(c))}<small>${esc([c.university,c.gradYear].filter(Boolean).join("・"))}</small><button data-evp-del="${c.id}" title="外す">×</button></span>`).join("")+(ppl.length>1?`<button class="ref-x" data-evp-clear>全部外す</button>`:""):'<span class="note">まだ選ばれていません</span>'}</div></div>
+    <div class="ev-step"><span class="ev-no">2</span><div class="evchips">${EV.map(e=>`<button class="evchip${pick.includes(e)?" on":""}" data-evpick="${esc(e)}">${pick.includes(e)?"✓ ":""}${esc(e)}</button>`).join("")}</div></div>
+    <div class="ev-step"><span class="ev-no">3</span><button class="btn primary" id="evAddBtn"${ppl.length&&pick.length?"":" disabled"}>追加${ppl.length&&pick.length?`（${ppl.length}人 × ${pick.length}イベント）`:""}</button>
+    ${EV.length?`<span class="note">イベントは複数選べます。すでに登録済みの組み合わせは飛ばします</span>`:`<span class="note">イベントは「管理」タブの「イベント」で登録できます</span>`}</div></div>`:"")+
     qBox("event",people.length,"検索（名前・大学・イベント名など）")+`<div class="toolbar"><label class="filter">イベント<select id="evFilter"><option value="">すべてのイベント</option>${EV.map(e=>`<option value="${esc(e)}"${e===filter?" selected":""}>${esc(e)}</option>`).join("")}</select></label><span class="count">参加 ${total}件 / ${people.length}人</span>
     <div class="grow"></div>${sortBar(S.iaaSort,[["name","名前"],["initialActionDate","初回アクション日"],["gradYear","年卒"]],"data-iaa-sort")}</div>
     <div class="scrollx"><table class="t"><tr>${["No","名前","ふりがな","大学","学年","部活","ルート","Instagram","初回アクション日","参加イベント（押して選択・複数可）","件数",""].map(h=>`<th>${h}</th>`).join("")}</tr>${rows}${qNoHit("event",12)}</table></div>
@@ -2150,13 +2160,42 @@ function bindApp(){
     if(i>=0){ const e=l[i]; if((e.action||e.feedback||e.feedbackUrl) && !confirm(`「${n}」の参加を解除すると、入力した行動・感想も消えます。解除しますか？`)) return; l.splice(i,1); }
     else { const d=eventDefByName(n); l.push({event:n,date:(d&&d.date)||"",status:"参加",action:"",feedback:"",feedbackUrl:""}); }
     saveEvents(c.id,l); });
-  $$("[data-evpick]",app).forEach(b=>b.onclick=()=>{ const n=b.dataset.evpick; const p=S.evPick=S.evPick||[]; const i=p.indexOf(n); if(i>=0) p.splice(i,1); else p.push(n); const keep=document.getElementById("evPerson").value; render(true); const ps=document.getElementById("evPerson"); if(ps) ps.value=keep; });
-  const eab=document.getElementById("evAddBtn"); if(eab) eab.onclick=()=>{ const p=document.getElementById("evPerson"); const pick=S.evPick||[]; if(!p.value){ p.focus(); return; } if(!pick.length){ toast("イベントを選んでください（複数選べます）"); return; }
-    const c=S.candidates.find(x=>x.id===p.value); if(!c) return; const l=eventsOf(c).filter(e=>e.event); let added=0;
-    pick.forEach(n=>{ if(l.some(e=>e.event===n)) return; const d=eventDefByName(n); l.push({event:n,date:(d&&d.date)||"",status:"参加",action:"",feedback:"",feedbackUrl:""}); added++; });
-    if(!added){ toast("すでに登録済みです"); return; }
-    const first=l.map(e=>e.date).filter(d=>isDate(d)&&d<=todayStr()).sort()[0];
-    S.evPick=[]; if(!c.initialActionDate) saveField(c.id,"initialActionDate",first||todayStr()).then(()=>saveEvents(c.id,l)); else saveEvents(c.id,l); toast(`${added}件の参加を登録しました`); };
+  $$("[data-evpick]",app).forEach(b=>b.onclick=()=>{ const n=b.dataset.evpick; const p=S.evPick=S.evPick||[]; const i=p.indexOf(n); if(i>=0) p.splice(i,1); else p.push(n); render(true); });
+  $$("[data-evp-del]",app).forEach(b=>b.onclick=()=>{ S.evPeople=(S.evPeople||[]).filter(x=>x!==b.dataset.evpDel); render(true); });
+  $$("[data-evp-clear]",app).forEach(b=>b.onclick=()=>{ S.evPeople=[]; render(true); });
+  const evq=document.getElementById("evQ"), evr=document.getElementById("evRes");
+  if(evq && evr){
+    // 入力中は画面全体を描き直さず、候補だけ更新（日本語入力が途切れないように）
+    const showRes=()=>{ const ws=words(evq.value); if(!ws.length){ evr.innerHTML=""; evr.classList.remove("open"); return; }
+      const chosen=new Set(S.evPeople||[]);
+      const hits=mine().filter(isIaa).filter(c=>{ const t=qText(c,"").toLowerCase(); return wordsMatch(ws,t); }).slice(0,12);
+      evr.innerHTML=hits.length?hits.map((c,i)=>`<button class="ev-hit${i===0?" act":""}${chosen.has(c.id)?" done":""}" data-evhit="${c.id}"><b>${esc(fullName(c)||nameOf(c))}</b><span>${esc(fullFuri(c)||"")}</span><span>${esc([c.university,c.gradYear,c.club].filter(Boolean).join("・"))}</span><span class="ev-hs">${esc(computeStatus(c))}${eventsOf(c).filter(e=>e.event).length?"・参加"+eventsOf(c).filter(e=>e.event).length+"件":""}</span>${chosen.has(c.id)?"<em>選択中</em>":""}</button>`).join(""):'<div class="note" style="padding:8px 10px">IAAに該当する学生がいません（IAAは面談1回目が入っている学生です）</div>';
+      evr.classList.add("open");
+      $$("[data-evhit]",evr).forEach(h=>h.onmousedown=e=>{ e.preventDefault(); pickHit(h.dataset.evhit); }); };
+    const pickHit=id=>{ const l=S.evPeople=S.evPeople||[]; if(!l.includes(id)) l.push(id); S.evQ=""; render(true); const q=document.getElementById("evQ"); if(q) q.focus(); };
+    let composing=false;
+    evq.addEventListener("compositionstart",()=>composing=true);
+    evq.addEventListener("compositionend",()=>{ composing=false; showRes(); });
+    evq.addEventListener("input",()=>{ S.evQ=evq.value; if(!composing) showRes(); });
+    evq.addEventListener("focus",showRes);
+    evq.addEventListener("blur",()=>setTimeout(()=>evr.classList.remove("open"),150));
+    evq.addEventListener("keydown",e=>{ if(composing) return; const hs=[...evr.querySelectorAll("[data-evhit]")]; const i=hs.findIndex(h=>h.classList.contains("act"));
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); if(!hs.length) return; hs.forEach(h=>h.classList.remove("act")); const j=e.key==="ArrowDown"?Math.min(hs.length-1,i+1):Math.max(0,i-1); hs[j].classList.add("act"); hs[j].scrollIntoView({block:"nearest"}); }
+      else if(e.key==="Enter"){ e.preventDefault(); if(hs[i<0?0:i]) pickHit(hs[i<0?0:i].dataset.evhit); }
+      else if(e.key==="Escape"){ evq.value=""; S.evQ=""; showRes(); } });
+    if(document.activeElement===evq && evq.value) showRes();
+  }
+  const eab=document.getElementById("evAddBtn"); if(eab) eab.onclick=async()=>{ const pick=S.evPick||[]; const ids=S.evPeople||[];
+    if(!ids.length){ toast("学生を選んでください"); return; } if(!pick.length){ toast("イベントを選んでください（複数選べます）"); return; }
+    let added=0, people=0;
+    for(const id of ids){ const c=S.candidates.find(x=>x.id===id); if(!c) continue; const l=eventsOf(c).filter(e=>e.event); let n=0;
+      pick.forEach(nm=>{ if(l.some(e=>e.event===nm)) return; const d=eventDefByName(nm); l.push({event:nm,date:(d&&d.date)||"",status:"参加",action:"",feedback:"",feedbackUrl:""}); n++; });
+      if(!n) continue; added+=n; people++;
+      const first=l.map(e=>e.date).filter(d=>isDate(d)&&d<=todayStr()).sort()[0];
+      if(!c.initialActionDate) await saveField(c.id,"initialActionDate",first||todayStr());
+      await saveEvents(c.id,l); }
+    S.evPick=[]; S.evPeople=[]; S.evQ=""; render(true);
+    toast(added?`${people}人に${added}件の参加を登録しました`:"選んだ組み合わせはすべて登録済みでした",3500); };
   const evf=document.getElementById("evFilter"); if(evf) evf.onchange=()=>{ S.eventFilter=evf.value; render(true); };
 
   // 日程調整
