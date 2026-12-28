@@ -208,6 +208,7 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .ev-res{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.12);z-index:30;max-height:340px;overflow:auto;padding:4px}.ev-res.open{display:block}
 .ev-hit{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px;flex-wrap:wrap}.ev-hit span{color:var(--sub);font-size:11px}.ev-hit .ev-hs{margin-left:auto}.ev-hit.act,.ev-hit:hover{background:#f3f4f6}.ev-hit.done{opacity:.5}.ev-hit em{font-style:normal;font-size:10px;color:#047857;font-weight:700}
 .ev-ppl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;flex:1}.ev-p{display:inline-flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:999px;padding:4px 6px 4px 12px;font-size:12px;font-weight:700}.ev-p small{opacity:.7;font-weight:500}.ev-p button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;width:18px;height:18px;cursor:pointer;line-height:1;padding:0}
+.mz-cards{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}.mz-kc .kpi-l{min-height:22px}.mz-kc .kpi-s{font-size:10px}@media(max-width:900px){.mz-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .ev-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:6px 0 12px}.ev-cards .kpi-l small{font-weight:500;opacity:.7;margin-left:2px}
 .ev-num{border:0;background:transparent;font:inherit;font-weight:700;cursor:pointer;padding:2px 8px;border-radius:8px;color:inherit;min-width:34px}.ev-num:hover:not([disabled]){background:#f3f4f6;text-decoration:underline}.ev-num[disabled]{cursor:default;color:var(--sub);opacity:.6}.ev-num.on{background:#111!important;color:#fff!important;opacity:1!important}.ev-num.big{font-size:26px;font-weight:900;padding:0 6px;margin-top:2px}
 .ev-c-want{border-top:3px solid #10b981}.ev-c-applied{border-top:3px solid #2563eb}.ev-c-think{border-top:3px solid #f59e0b}.ev-c-no{border-top:3px solid #9ca3af}.ev-c-att{border-top:3px solid #15803d}
@@ -1418,24 +1419,37 @@ function renderMag(all){
   const body=sec("新しく追加",fresh)+sec("進行中",open)+sec("投稿完了",done)+sec("見送り",skip) || `<tr class="empty-row"><td colspan="${cols}">${base.length?"条件に合う人がいません":(all?"ルートが「マガジン」の学生はまだいません":"ルートが「マガジン」で面談日が決まった学生はまだいません。見込み顧客でルートを「マガジン」にして面談日（IAA）を入れると、ここに自動で表示されます")}</td></tr>`;
   const monLabel=m=>`${Number(m.slice(0,4))!==new Date().getFullYear()?m.slice(0,4)+"年":""}${Number(m.slice(5,7))}月`;
   const openN=pool.filter(c=>!["投稿完了","見送り"].includes(magStatus(c))).length;
-  // 全体：担当者ごとの進捗の表
+  // 全体：ダッシュボード（月を選ぶと、その月の数字と担当者ごとの数字）
+  //   投稿完了・投稿予約完了は「投稿日」の月、それ以外は「取材日」の月で数える。「取材数」は取材日が入った人（未着手・見送り以外）
+  const PM_ST=["取材数","インタビュー完了","写真待ち","作成中","チェック依頼","チェック完了","投稿予約完了","投稿完了"];
+  const monthOf=(c,st)=>{ const d=(st==="投稿完了"||st==="投稿予約完了")?c.mzPostDate:c.mzInterviewDate; return isDate(d)?d.slice(0,7):""; };
+  const hits=(c,st)=> st==="取材数" ? (isDate(c.mzInterviewDate) && !["未着手","見送り"].includes(magStatus(c))) : magStatus(c)===st;
   let team="";
   if(all){
+    const dms=[...new Set(PM_ST.flatMap(st=>base.filter(c=>hits(c,st)).map(c=>monthOf(c,st))).filter(Boolean))].sort().reverse();
+    if(ff.dmon===undefined){ const cur=todayStr().slice(0,7); ff.dmon=dms.includes(cur)?cur:""; } // 最初は今月
+    const dmon=ff.dmon||"";
+    const inM=(c,st)=>hits(c,st) && (!dmon || monthOf(c,st)===dmon);
     const ms=shownMembers().filter(m=>base.some(c=>c.ownerUid===m.id));
     const extra=[...new Set(base.map(c=>c.ownerUid))].filter(id=>!ms.some(m=>m.id===id)&&!hiddenOwner(id)).map(id=>({id,name:memberName(id)||"未割当"}));
     const mm=[...ms,...extra];
-    const cnt=(id,s2)=>base.filter(c=>c.ownerUid===id && (!s2||magStatus(c)===s2) && (!mon || (mon==="open"?magStatus(c)!=="投稿完了":magMonth(c)===mon))).length;
-    team=`<section class="dcard" style="margin-bottom:12px"><h3 style="margin:0 0 8px">担当者ごとの進捗${mon?`（${mon==="open"?"未投稿":monLabel(mon)}）`:""}</h3><div class="scrollx"><table class="t"><tr><th>担当</th>${MAG_STATUSES.map(x=>`<th style="white-space:nowrap">${x}</th>`).join("")}<th>合計</th><th style="white-space:nowrap" title="インタビュー完了から${MAG_ALERT}日以上たって、まだ投稿完了していない人">${MAG_ALERT}日以上</th></tr>
-      ${mm.map(m=>`<tr class="clickable" data-mag-member="${esc(m.id)}" title="この担当者だけ表示"><td style="white-space:nowrap;font-weight:700">${esc(m.name)}</td>${MAG_STATUSES.map(x=>{ const n=cnt(m.id,x); return `<td class="num">${n||'<span class="note">·</span>'}</td>`; }).join("")}<td class="num"><b>${cnt(m.id)}</b></td><td class="num">${(()=>{ const n=base.filter(c=>c.ownerUid===m.id&&magOpenDays(c)>=MAG_ALERT).length; return n?`<span class="mz-el el-bad">${n}</span>`:'<span class="note">·</span>'; })()}</td></tr>`).join("")}
-      <tr><td style="font-weight:900">合計</td>${MAG_STATUSES.map(x=>`<td class="num"><b>${mm.reduce((a,m)=>a+cnt(m.id,x),0)||""}</b></td>`).join("")}<td class="num"><b>${mm.reduce((a,m)=>a+cnt(m.id),0)}</b></td><td class="num"><b>${base.filter(c=>magOpenDays(c)>=MAG_ALERT).length||""}</b></td></tr></table></div></section>`;
+    const src=fm?base.filter(c=>c.ownerUid===fm):base;
+    const card=st=>{ const n=src.filter(c=>inM(c,st)).length; return `<div class="kpi-card mz-kc"><div class="kpi-l">${st==="取材数"?st:magPill(st)}</div><div class="kpi-v">${n}</div><div class="kpi-s">${dmon?((st==="投稿完了"||st==="投稿予約完了")?"投稿日がこの月":"取材日がこの月"):"今の状態（全期間）"}</div></div>`; };
+    const cnt=(id,st)=>base.filter(c=>c.ownerUid===id && inM(c,st)).length;
+    team=`<section class="dcard" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0">ダッシュボード</h3>
+        <label class="filter">月<select data-mag-dmon><option value="">すべて（全期間）</option>${dms.map(m=>`<option value="${m}"${m===dmon?" selected":""}>${Number(m.slice(0,4))}年${Number(m.slice(5,7))}月</option>`).join("")}</select></label>
+        ${dmon?`<button class="ref-x" data-mag-dmon-step="-1">◀ 前の月</button><button class="ref-x" data-mag-dmon-step="1">次の月 ▶</button>`:""}<span class="note">${fm?esc(memberName(fm)||"")+"さんの数字":"全員の数字"}</span></div>
+      <div class="mz-cards">${PM_ST.map(card).join("")}</div>
+      <h4 style="margin:12px 0 6px;font-size:13px">担当者ごと${dmon?`（${Number(dmon.slice(0,4))}年${Number(dmon.slice(5,7))}月）`:"（今の状態）"}</h4>
+      <div class="scrollx"><table class="t"><tr><th>担当</th>${PM_ST.map(x=>`<th style="white-space:nowrap">${x==="取材数"?x:magPill(x)}</th>`).join("")}${dmon?"":`<th style="white-space:nowrap" title="インタビュー完了から${MAG_ALERT}日以上たっても投稿完了していない人">${MAG_ALERT}日以上</th>`}</tr>
+      ${mm.map(m=>`<tr class="clickable${fm===m.id?" on":""}" data-mag-member="${esc(m.id)}" title="この担当者だけ表示"><td style="white-space:nowrap;font-weight:700">${esc(m.name)}</td>${PM_ST.map(x=>{ const n=cnt(m.id,x); return `<td class="num">${n||'<span class="note">·</span>'}</td>`; }).join("")}${dmon?"":`<td class="num">${(()=>{ const n=base.filter(c=>c.ownerUid===m.id&&magOpenDays(c)>=MAG_ALERT).length; return n?`<span class="mz-el el-bad">${n}</span>`:'<span class="note">·</span>'; })()}</td>`}</tr>`).join("")}
+      <tr><td style="font-weight:900">合計</td>${PM_ST.map(x=>`<td class="num"><b>${mm.reduce((a,m)=>a+cnt(m.id,x),0)||""}</b></td>`).join("")}${dmon?"":`<td class="num"><b>${base.filter(c=>magOpenDays(c)>=MAG_ALERT).length||""}</b></td>`}</tr></table></div>
+      <p class="note" style="margin:6px 0 0">月を選ぶと、取材数・インタビュー完了〜チェック完了は「取材日」がその月の人、投稿予約完了・投稿完了は「投稿日」がその月の人を数えます（進捗は今の状態）。「すべて」は全期間です。担当者の行を押すと、その人だけに絞り込みます。</p></section>`;
   }
   if(all){
     // 月別の集計：進捗ごと（全員または選んだ担当者）／進捗を1つ選んで担当者ごと
     //   投稿完了・投稿予約完了は「投稿日」の月、それ以外は「取材日」の月で数える。「取材数」は取材日が入った人（未着手・見送り以外）
-    const PM_ST=["取材数","インタビュー完了","写真待ち","作成中","チェック依頼","チェック完了","投稿予約完了","投稿完了"];
     const pmode=ff.pmode||"status";
-    const monthOf=(c,st)=>{ const d=(st==="投稿完了"||st==="投稿予約完了")?c.mzPostDate:c.mzInterviewDate; return isDate(d)?d.slice(0,7):""; };
-    const hits=(c,st)=> st==="取材数" ? (isDate(c.mzInterviewDate) && !["未着手","見送り"].includes(magStatus(c))) : magStatus(c)===st;
     const basisLbl=st=>(st==="投稿完了"||st==="投稿予約完了")?"投稿日の月":"取材日の月";
     const cntPM=(list,st,m)=>list.filter(c=>hits(c,st)&&monthOf(c,st)&&(!m||monthOf(c,st)===m)).length;
     const pmChips=`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px"><button class="chip${pmode==="status"?" active":""}" data-magf="pmode" data-v="status">進捗別</button><span class="note">担当者別：</span>${PM_ST.map(x=>`<button class="chip${pmode===x?" active":""}" data-magf="pmode" data-v="${x}">${x}</button>`).join("")}</div>`;
@@ -2418,6 +2432,8 @@ function bindApp(){
   $$("[data-prop-add]",app).forEach(el=>el.onchange=()=>{ const c=S.candidates.find(x=>x.id===el.dataset.propAdd); if(!c||!el.value) return; const l=proposalsOf(c).slice(); if(!l.some(e=>e.event===el.value)) l.push({event:el.value,date:todayStr()}); savePatch(c.id,{eventProposals:l}); });
   $$("[data-prop-rm]",app).forEach(b=>b.onclick=()=>{ const c=S.candidates.find(x=>x.id===b.dataset.propRm); if(!c) return; savePatch(c.id,{eventProposals:proposalsOf(c).filter(e=>e.event!==b.dataset.propN)}); });
   const mar=document.getElementById("magAddRow"); if(mar) mar.onclick=addBlankMag;
+  $$("[data-mag-dmon]",app).forEach(el=>el.onchange=()=>{ const f=S.magF=S.magF||{}; f.magall={...(f.magall||{}),dmon:el.value}; render(true); });
+  $$("[data-mag-dmon-step]",app).forEach(b=>b.onclick=()=>{ const sel=app.querySelector("[data-mag-dmon]"); if(!sel) return; const opts=[...sel.options].map(o=>o.value).filter(Boolean); const i=opts.indexOf(sel.value); const j=i-(+b.dataset.magDmonStep); if(j>=0&&j<opts.length){ const f=S.magF=S.magF||{}; f.magall={...(f.magall||{}),dmon:opts[j]}; render(true); } });
   $$("[data-magf]",app).forEach(b=>b.onclick=()=>{ const key=S.tab; const f=S.magF=S.magF||{}; const ff=f[key]=f[key]||{}; ff[b.dataset.magf]=b.dataset.v; if(!["status","sort","pmode"].includes(b.dataset.magf)) ff.status=""; render(true); });
   $$("[data-mag-member]",app).forEach(b=>b.onclick=()=>{ const f=S.magF=S.magF||{}; const ff=f.magall=f.magall||{}; ff.member=ff.member===b.dataset.magMember?"":b.dataset.magMember; ff.status=""; render(true); });
   $$("[data-sched-go]",app).forEach(b=>b.onclick=()=>{ S.tab="sched"; S.focusRow=b.dataset.schedGo; LS.set("arxcs_tab",S.tab); render(true); });
