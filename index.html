@@ -1283,7 +1283,7 @@ function renderEventPicker(){
   return `<div class="ev-pick"><div class="ev-pick-h"><b>イベント別に見る</b><input class="search" id="evSelQ" value="${esc(q)}" placeholder="イベントを検索（例：IAテーブル、VS、渋谷）" style="width:300px"/>${sel?`<button class="ref-x" data-evsel="">選択を外す</button>`:""}</div>
     <div class="evchips" style="margin-top:8px">${shown.map(n=>`<button class="evchip${n===sel?" on":""}" data-evsel="${esc(n)}">${n===sel?"✓ ":""}${esc(n)}</button>`).join("")||'<span class="note">該当するイベントがありません</span>'}</div>
     ${sum?`<div class="kpi-cards" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0">
-        <div class="kpi-card"><div class="kpi-l">リストの人数</div><div class="kpi-v">${sum.people.length}</div><div class="kpi-s">${isIatEv(sel)?(iatScopeOf(sel)==="tokyo"?"関東の大学の人":"関東以外の大学の人"):"提案・申込・参加の記録がある人"}</div></div>
+        <div class="kpi-card"><div class="kpi-l">リストの人数</div><div class="kpi-v">${sum.people.length}</div><div class="kpi-s">${isIatEv(sel)?(iatScopeOf(sel)==="tokyo"?"関東の大学の人":"関西など関東以外の大学の人"):"提案・申込・参加の記録がある人"}</div></div>
         <div class="kpi-card"><div class="kpi-l">開催月</div><div class="kpi-v">${sum.months.length}</div><div class="kpi-s">${sum.months.length?esc(ymLabel(sum.months[0]))+"〜":"記録なし"}</div></div>
         <div class="kpi-card"><div class="kpi-l">参加者数（のべ）</div><div class="kpi-v">${sum.byMonth.reduce((a,m)=>a+m.att.length,0)}</div></div>
         <div class="kpi-card"><div class="kpi-l">参加したことがある人</div><div class="kpi-v">${totalAtt}</div></div></div>
@@ -2060,11 +2060,11 @@ function iatRows(){
   S.candidates.forEach(c=>{ if(c.deleted || hiddenOwner(c.ownerUid)) return; const pr=proposalsOf(c).filter(p=>isIatEvent(p.event)); if(!pr.length) return;
     if(byCand.has(c.id) || removed.has(c.id)) return; const same=byName.get(iatKey(fullName(c))); if(same && !same.candId){ const r=rows.find(x=>x.id===same.id); if(r){ r.cand=c; r.autoLink=c.id; } return; } if(same) return;
     rows.push({id:"auto_"+c.id, virtual:true, cand:c, candId:c.id, name:fullName(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"", tantoId:c.ownerUid, tanto:"", memo:"", months:{}, source:"proposal"}); byCand.set(c.id,true); });
-  // 関東の大学の学生は全員、自動で東京のIAテーブルの見込みリストに載せる（チーム全員のリストから。同じ名前の人は1行）
+  // 関東の大学の学生は全員「IAテーブル＠東京」、関西（近畿）の大学の学生は全員「IAテーブル＠大阪」の見込みリストに自動で載せる（チーム全員のリストから。同じ名前の人は1行）
   const seen=new Set(rows.map(r=>iatKey(iatVal(r,"name"))).filter(Boolean));
-  S.candidates.forEach(c=>{ if(c.deleted || hiddenOwner(c.ownerUid) || byCand.has(c.id) || removed.has(c.id)) return; if(!c.university || regionOf(c.university)!=="関東") return;
+  S.candidates.forEach(c=>{ if(c.deleted || hiddenOwner(c.ownerUid) || byCand.has(c.id) || removed.has(c.id)) return; const rg=c.university?regionOf(c.university):""; if(rg!=="関東" && rg!=="近畿") return;
     const k=iatKey(fullName(c)); if(!k || seen.has(k)) return; seen.add(k);
-    rows.push({id:"auto_"+c.id, virtual:true, cand:c, candId:c.id, name:fullName(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"", tantoId:c.ownerUid, tanto:"", memo:"", months:{}, area:"tokyo", source:"region"}); });
+    rows.push({id:"auto_"+c.id, virtual:true, cand:c, candId:c.id, name:fullName(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"", tantoId:c.ownerUid, tanto:"", memo:"", months:{}, area:rg==="関東"?"tokyo":"other", source:"region"}); });
   rows.forEach(r=>{ const c=r.cand; r._props=c?proposalsOf(c).filter(p=>isIatEvent(p.event)):[]; r._tanto=r.tantoId?memberName(r.tantoId):(r.tanto||(c?memberName(c.ownerUid):""));
     r._att=Object.keys(r.months||{}).filter(k=>iatMon(r,k).att==="参加").sort(); });
   return rows;
