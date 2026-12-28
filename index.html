@@ -1983,7 +1983,7 @@ function renderReferInbox(){
    ・IAAの「イベント提案」で名前に「IAテーブル」が入るイベントを選んだ学生は、自動でこの表に出る（同じ人は1行にまとめる） */
 const IAT_APPLY=["未連絡","返信待ち","検討中","参加希望","参加不可","済"];
 const isIatEvent = n => /IAテーブル/.test(n||"");
-const iatKey = n => String(n||"").normalize("NFKC").replace(/[\s　]+/g,"").replace(/﨑/g,"崎");
+const iatKey = n => String(n||"").normalize("NFKC").replace(/[\s　]+/g,"").replace(/﨑/g,"崎").replace(/髙/g,"高");
 function iatRows(){
   const docs=(S.iat||[]).filter(r=>!r.deleted);
   const byCand=new Map(docs.filter(r=>r.candId).map(r=>[r.candId,r]));
@@ -2004,7 +2004,7 @@ function renderIat(){
   const ws=words(f.q);
   const tantos=[...new Set(all.map(r=>r._tanto).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"));
   let list=all.filter(r=>(!f.tanto||r._tanto===f.tanto) && (!f.apply||(f.apply==="未設定"?!r.apply:r.apply===f.apply)) && (!f.src||(f.src==="prop"?r._props.length:f.src==="att"?(r.att||[]).length:true))
-    && (!ws.length||wordsMatch(ws,[iatVal(r,"name"),iatVal(r,"name").replace(/\s/g,""),iatVal(r,"furigana"),iatVal(r,"university"),regionOf(iatVal(r,"university")),iatVal(r,"club"),r._tanto,r.note,r.referrer,r.purpose,r._props.join(" ")].join(" ").toLowerCase())));
+    && (!ws.length||wordsMatch(ws,[iatVal(r,"name"),iatVal(r,"name").replace(/\s/g,""),iatVal(r,"furigana"),iatVal(r,"university"),regionOf(iatVal(r,"university")),iatVal(r,"club"),r._tanto,r.note,r.history,r.referrer,r.purpose,r._props.join(" ")].join(" ").toLowerCase())));
   const sortK=(S.iatSort&&S.iatSort.key)||"tanto";
   const ord=r=>IAT_APPLY.indexOf(r.apply||"未連絡");
   list.sort((a,b)=> sortK==="registered" ? String(a.createdAt||"").localeCompare(String(b.createdAt||"")) : sortK==="apply" ? (ord(b)===3)-(ord(a)===3) || ord(a)-ord(b) : sortK==="name" ? (iatVal(a,"furigana")||iatVal(a,"name")).localeCompare(iatVal(b,"furigana")||iatVal(b,"name"),"ja") : sortK==="att" ? (b.att||[]).length-(a.att||[]).length : (a._tanto||"ん").localeCompare(b._tanto||"ん","ja") || (iatVal(a,"furigana")||"").localeCompare(iatVal(b,"furigana")||"","ja"));
@@ -2020,7 +2020,7 @@ function renderIat(){
       <td>${ed?inp(r,"club","w-s",""):esc(iatVal(r,"club"))}</td>
       <td style="text-align:center"><input type="checkbox" data-iat="${r.id}" data-iat-f="contact"${r.contact?" checked":""}${ed?"":" disabled"}/></td>
       <td>${ed?`<select class="cell iat-ap ap-${esc(r.apply||"none")}" data-iat="${r.id}" data-iat-f="apply"><option value="">—</option>${IAT_APPLY.map(a=>`<option${a===r.apply?" selected":""}>${a}</option>`).join("")}</select>`:esc(r.apply||"—")}</td>
-      <td style="min-width:180px">${ed?`<input class="cell" style="width:100%" data-iat="${r.id}" data-iat-f="note" value="${esc(r.note||"")}"/>`:esc(r.note||"")}${r.referrer?`<div class="note" style="font-size:10px">紹介者：${esc(r.referrer)}</div>`:""}</td>
+      <td style="min-width:180px">${ed?`<input class="cell" style="width:100%" data-iat="${r.id}" data-iat-f="note" value="${esc(r.note||"")}"/>`:esc(r.note||"")}${r.history||r.referrer?`<div class="note" style="font-size:10px;margin-top:2px">${[r.history,r.referrer?"紹介者："+r.referrer:""].filter(Boolean).map(esc).join(" / ")}</div>`:""}</td>
       <td style="white-space:nowrap">${r._props.map(n=>`<span class="ev-tag">${esc(n.replace(/IAテーブル/,"IA"))}</span>`).join(" ")||'<span class="note">—</span>'}</td>
       <td style="white-space:nowrap">${att.length?`<span class="iat-att" title="${esc(att.map(d=>slash(d)).join("、"))}">${att.length}回<small>${esc(att.map(md).join("・"))}</small></span>`:'<span class="note">—</span>'}${r.purpose?` <span class="note" title="${esc(r.purpose)}">💬</span>`:""}</td>
       <td>${ed&&!r.virtual?`<button class="btn danger sm" data-iat-del="${r.id}" title="表から外す（アプリの学生データは消えません）">外す</button>`:""}</td></tr>`; }).join("")
