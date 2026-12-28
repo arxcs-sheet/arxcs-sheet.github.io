@@ -454,7 +454,7 @@ const UNI_REGION_EXTRA={"早稲田":"関東","慶應":"関東","慶応":"関東"
   "南山":"中部","名城":"中部","中京":"中部","至学館":"中部","常葉":"中部","山梨学院":"中部",
   "立命館アジア太平洋":"九州・沖縄","西南学院":"九州・沖縄","日本経済大学":"九州・沖縄","日本文理":"九州・沖縄"};
 const UNI_EXTRA_KEYS=Object.keys(UNI_REGION_EXTRA).sort((a,b)=>b.length-a.length);
-const uniNorm=u=>String(u||"").normalize("NFKC").replace(/[\s　]+/g,"").replace(/慶応/g,"慶應").replace(/白鴎/g,"白鷗").replace(/二松学舎/g,"二松學舍").replace(/[（(].*?[)）]/g,"").replace(/(大学院|大学|短期大学部?|専門学校)$/,"");
+const uniNorm=u=>String(u||"").normalize("NFKC").toLowerCase().replace(/[\s　]+/g,"").replace(/慶応/g,"慶應").replace(/白鴎/g,"白鷗").replace(/二松学舎/g,"二松學舍").replace(/[（(].*?[)）]/g,"").replace(/(大学院|大学|短期大学部?|専門学校)$/,"");
 function guessRegion(u){
   const raw=String(u||"").trim(); if(!raw) return "";
   if(/[A-Za-z]{3,}/.test(raw) && !/[ぁ-んァ-ヶ一-龠]/.test(raw)) return "海外";
