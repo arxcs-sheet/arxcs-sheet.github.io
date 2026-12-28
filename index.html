@@ -208,6 +208,11 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .ev-res{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.12);z-index:30;max-height:340px;overflow:auto;padding:4px}.ev-res.open{display:block}
 .ev-hit{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px;flex-wrap:wrap}.ev-hit span{color:var(--sub);font-size:11px}.ev-hit .ev-hs{margin-left:auto}.ev-hit.act,.ev-hit:hover{background:#f3f4f6}.ev-hit.done{opacity:.5}.ev-hit em{font-style:normal;font-size:10px;color:#047857;font-weight:700}
 .ev-ppl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;flex:1}.ev-p{display:inline-flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:999px;padding:4px 6px 4px 12px;font-size:12px;font-weight:700}.ev-p small{opacity:.7;font-weight:500}.ev-p button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;width:18px;height:18px;cursor:pointer;line-height:1;padding:0}
+.iat-months{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.iat-mt{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:12px;padding:6px 12px;cursor:pointer;line-height:1.25}.iat-mt b{font-size:12.5px}.iat-mt small{font-size:10.5px;color:var(--sub)}.iat-mt.now{border-color:#0d9488}.iat-mt.on{background:#111;color:#fff;border-color:#111}.iat-mt.on small{color:#d1d5db}
+.iat-addm{position:relative;font-size:12px;font-weight:700;color:var(--sub);border:1px dashed var(--line);border-radius:12px;padding:9px 12px;cursor:pointer}.iat-addm input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.iat-t th.iat-mh,.iat-t td.iat-m{background:#f0fdfa}.iat-t tr.iat-band td{padding:2px 8px;font-size:10.5px;font-weight:800;color:#0f766e;background:transparent}.iat-t tr.iat-band td[colspan="4"]{background:#ccfbf1;border-radius:6px 6px 0 0;text-align:center}
+.iat-t tr.iat-on td{background:#f0fdf4}.iat-att.at-参加{background:#dcfce7;color:#15803d;font-weight:800}.iat-att.at-欠席{background:#fee2e2;color:#b91c1c;font-weight:700}.iat-att-h{font-weight:800;font-size:12px}.iat-att-h small{display:block;font-weight:500;color:var(--sub);font-size:10px}
+.iat-trend{margin:0 0 12px}.iat-trend summary{cursor:pointer;font-size:12px;font-weight:700;color:var(--sub);margin-bottom:6px}
 .iat-t td{vertical-align:top}.iat-t .w-name{width:110px}.iat-sub{font-size:10.5px!important;padding:2px 6px!important;color:var(--sub)}.ev-tag{display:inline-block;font-size:10.5px;font-weight:700;background:#ccfbf1;color:#0f766e;border-radius:999px;padding:1px 8px}
 .iat-att{font-weight:800;font-size:12px}.iat-att small{display:block;font-weight:500;color:var(--sub);font-size:10px}.iat-ap.ap-参加希望{background:#ecfdf5;color:#047857;font-weight:700}.iat-ap.ap-検討中,.iat-ap.ap-返信待ち{background:#fffbeb;color:#b45309;font-weight:700}.iat-ap.ap-参加不可{background:#f3f4f6;color:#6b7280}.iat-ap.ap-済{background:#eff6ff;color:#1d4ed8;font-weight:700}
 .ref-box{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:10.5px;font-weight:700;border-radius:8px;padding:2px 7px;white-space:nowrap;width:max-content}.ref-box small{font-weight:600;opacity:.75}.ref-box.wait{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}.ref-box.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}.ref-box.ng{background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb}
@@ -1978,77 +1983,116 @@ function renderReferInbox(){
       return `<div class="ref-row"><div class="ref-main"><span class="pn" data-open-student="${c.id}" title="紹介元の学生情報・ポートフォリオを開く">${esc(nameOf(c)||"（名前未入力）")}</span><span class="note">${esc(meta)}</span><span class="note">紹介者：<b>${esc(memberName(c.referBy||c.ownerUid))}</b>（${esc(md(c.referAt||""))}）</span>${snsHandle(c)?`<span class="note">@${esc(snsHandle(c))}</span>`:""}</div>
       <div class="ref-act"><button class="btn sm primary" data-ref-accept="${c.id}">承認して追加</button><button class="btn sm" data-ref-decline="${c.id}">辞退</button></div></div>`; }).join(""):""}</div>`;
 }
-/* ================== 画面：IAテーブル（チーム全員で見る参加者管理） ==================
-   ・iaTable コレクション：シートから取り込んだ人・この画面で追加した人・提案から自動で載った人の「連絡／申し込み／備考」などを保存
+/* ================== 画面：IAテーブル（毎月開催。チーム全員で見る参加者管理） ==================
+   ・iaTable コレクション：1人1件。共通の項目（名前・大学・担当・メモ）と、月ごとの記録 months["202701"]={contact,apply,att,note}
+   ・iaTable/__meta：開催月の一覧（months）
    ・IAAの「イベント提案」で名前に「IAテーブル」が入るイベントを選んだ学生は、自動でこの表に出る（同じ人は1行にまとめる） */
 const IAT_APPLY=["未連絡","返信待ち","検討中","参加希望","参加不可","済"];
+const IAT_ATT=["参加","欠席"];
 const isIatEvent = n => /IAテーブル/.test(n||"");
 const iatKey = n => String(n||"").normalize("NFKC").replace(/[\s　]+/g,"").replace(/﨑/g,"崎").replace(/髙/g,"高");
+const ymKey = d => String(d||"").slice(0,7).replace("-","");           // "2027-01-15" → "202701"
+const ymLabel = k => `${k.slice(0,4)}年${+k.slice(4,6)}月`;
+const ymShort = k => `${+k.slice(4,6)}月`;
+const iatMon = (r,ym) => (r.months&&r.months[ym])||{};
+function iatMonths(){
+  const set=new Set(((S.iat||[]).find(r=>r.id==="__meta")||{}).months||[]);
+  (S.iat||[]).forEach(r=>{ if(r.id!=="__meta" && !r.deleted) Object.keys(r.months||{}).forEach(k=>set.add(k)); });
+  const now=new Date(); set.add(`${now.getFullYear()}${String(now.getMonth()+1).padStart(2,"0")}`);
+  if(S.iatNewMonth) set.add(S.iatNewMonth);
+  return [...set].filter(k=>/^\d{6}$/.test(k)).sort();
+}
 function iatRows(){
-  const docs=(S.iat||[]).filter(r=>!r.deleted);
+  const docs=(S.iat||[]).filter(r=>r.id!=="__meta" && !r.deleted);
   const byCand=new Map(docs.filter(r=>r.candId).map(r=>[r.candId,r]));
-  const byName=new Map(); docs.forEach(r=>{ const k=iatKey(r.name); if(k&&!byName.has(k)) byName.set(k,r); });
+  const byName=new Map(); docs.forEach(r=>[r.name,...(r.aliases||[])].forEach(n=>{ const k=iatKey(n); if(k&&!byName.has(k)) byName.set(k,r); }));
   const rows=docs.map(r=>({...r, cand:r.candId?(S.cmap&&S.cmap.get(r.candId))||S.candidates.find(c=>c.id===r.candId):null}));
   // 提案から自動で載る人（まだ表に行がない人だけ）
   S.candidates.forEach(c=>{ if(c.deleted || hiddenOwner(c.ownerUid)) return; const pr=proposalsOf(c).filter(p=>isIatEvent(p.event)); if(!pr.length) return;
     if(byCand.has(c.id)) return; const same=byName.get(iatKey(fullName(c))); if(same && !same.candId){ const r=rows.find(x=>x.id===same.id); if(r){ r.cand=c; r.autoLink=c.id; } return; } if(same) return;
-    rows.push({id:"auto_"+c.id, virtual:true, cand:c, candId:c.id, name:fullName(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"", tantoId:c.ownerUid, tanto:"", contact:false, apply:"", note:"", att:[], source:"proposal"}); });
-  rows.forEach(r=>{ const c=r.cand; r._props=c?proposalsOf(c).filter(p=>isIatEvent(p.event)).map(p=>p.event):[]; r._tanto=r.tantoId?memberName(r.tantoId):(r.tanto||(c?memberName(c.ownerUid):"")); });
+    rows.push({id:"auto_"+c.id, virtual:true, cand:c, candId:c.id, name:fullName(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"", tantoId:c.ownerUid, tanto:"", memo:"", months:{}, source:"proposal"}); });
+  rows.forEach(r=>{ const c=r.cand; r._props=c?proposalsOf(c).filter(p=>isIatEvent(p.event)):[]; r._tanto=r.tantoId?memberName(r.tantoId):(r.tanto||(c?memberName(c.ownerUid):""));
+    r._att=Object.keys(r.months||{}).filter(k=>iatMon(r,k).att==="参加").sort(); });
   return rows;
 }
 const iatVal=(r,k)=> r[k]!==undefined&&r[k]!==""&&r[k]!==null ? r[k] : (r.cand? (k==="name"?fullName(r.cand):k==="furigana"?fullFuri(r.cand):r.cand[k]||"") : "");
+// その月に提案した（提案日がその月の）人
+const iatPropIn = (r,ym) => r._props.some(p=>ymKey(p.date)===ym);
 function renderIat(){
   if(S.iat===undefined) return `<div class="note" style="padding:20px">読み込み中…</div>`;
   if(S.iatErr==="permission-denied") return `<div class="note" style="padding:20px">IAテーブルのデータを読む権限がありません（管理者にお問い合わせください）</div>`;
-  const all=iatRows(); const f=S.iatF||{};
+  const months=iatMonths(); const all=iatRows(); const f=S.iatF||{};
+  const nowK=`${new Date().getFullYear()}${String(new Date().getMonth()+1).padStart(2,"0")}`;
+  // 最初に開く月：今月以降で一番近い、記録のある月（なければ今月）
+  if(!S.iatMonth || !months.includes(S.iatMonth)) S.iatMonth = months.find(k=>k>=nowK && all.some(r=>Object.keys(iatMon(r,k)).length)) || nowK;
+  const ym=S.iatMonth;
+  const has=(r,k)=>{ const m=iatMon(r,k); return !!(m.contact||m.apply||m.att||m.note) || iatPropIn(r,k); };
+  const stat=k=>{ const l=all.map(r=>iatMon(r,k)); return {contact:l.filter(m=>m.contact).length, want:l.filter(m=>m.apply==="参加希望"||m.apply==="済").length, think:l.filter(m=>m.apply==="検討中"||m.apply==="返信待ち").length, ng:l.filter(m=>m.apply==="参加不可").length, att:l.filter(m=>m.att==="参加").length, abs:l.filter(m=>m.att==="欠席").length, any:all.filter(r=>has(r,k)).length}; };
+  const st=stat(ym);
   const ws=words(f.q);
   const tantos=[...new Set(all.map(r=>r._tanto).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"));
-  let list=all.filter(r=>(!f.tanto||r._tanto===f.tanto) && (!f.apply||(f.apply==="未設定"?!r.apply:r.apply===f.apply)) && (!f.src||(f.src==="prop"?r._props.length:f.src==="att"?(r.att||[]).length:true))
-    && (!ws.length||wordsMatch(ws,[iatVal(r,"name"),iatVal(r,"name").replace(/\s/g,""),iatVal(r,"furigana"),iatVal(r,"university"),regionOf(iatVal(r,"university")),iatVal(r,"club"),r._tanto,r.note,r.history,r.referrer,r.purpose,r._props.join(" ")].join(" ").toLowerCase())));
+  const ap=r=>iatMon(r,ym).apply||"";
+  let list=all.filter(r=>(!f.tanto||r._tanto===f.tanto) && (!f.apply||(f.apply==="未設定"?!ap(r):f.apply==="参加"?iatMon(r,ym).att==="参加":ap(r)===f.apply))
+    && (!f.src||(f.src==="month"?has(r,ym):f.src==="prop"?r._props.length:f.src==="att"?r._att.length:f.src==="new"?!r._att.length:true))
+    && (!ws.length||wordsMatch(ws,[iatVal(r,"name"),iatVal(r,"name").replace(/\s/g,""),iatVal(r,"furigana"),iatVal(r,"university"),regionOf(iatVal(r,"university")),iatVal(r,"club"),r._tanto,r.memo,iatMon(r,ym).note,r.referrer,r.purpose,r._props.map(p=>p.event).join(" ")].join(" ").toLowerCase())));
   const sortK=(S.iatSort&&S.iatSort.key)||"tanto";
-  const ord=r=>IAT_APPLY.indexOf(r.apply||"未連絡");
-  list.sort((a,b)=> sortK==="registered" ? String(a.createdAt||"").localeCompare(String(b.createdAt||"")) : sortK==="apply" ? (ord(b)===3)-(ord(a)===3) || ord(a)-ord(b) : sortK==="name" ? (iatVal(a,"furigana")||iatVal(a,"name")).localeCompare(iatVal(b,"furigana")||iatVal(b,"name"),"ja") : sortK==="att" ? (b.att||[]).length-(a.att||[]).length : (a._tanto||"ん").localeCompare(b._tanto||"ん","ja") || (iatVal(a,"furigana")||"").localeCompare(iatVal(b,"furigana")||"","ja"));
-  const cnt=k=>all.filter(r=>k==="未設定"?!r.apply:r.apply===k).length;
+  const ord=r=>{ const a=ap(r); return a==="参加希望"||a==="済"?0:a==="検討中"?1:a==="返信待ち"?2:a==="未連絡"?3:a==="参加不可"?5:4; };
+  list.sort((a,b)=> sortK==="registered" ? String(a.createdAt||"").localeCompare(String(b.createdAt||"")) : sortK==="apply" ? ord(a)-ord(b) : sortK==="name" ? (iatVal(a,"furigana")||iatVal(a,"name")).localeCompare(iatVal(b,"furigana")||iatVal(b,"name"),"ja") : sortK==="att" ? b._att.length-a._att.length : (a._tanto||"ん").localeCompare(b._tanto||"ん","ja") || (iatVal(a,"furigana")||"").localeCompare(iatVal(b,"furigana")||"","ja"));
   const ed=S.canWrite;
   const inp=(r,k,cls,ph)=>ed?`<input class="cell ${cls||""}" data-iat="${r.id}" data-iat-f="${k}" value="${esc(r[k]||"")}" placeholder="${esc(ph||iatVal(r,k)||"")}"/>`:esc(r[k]||iatVal(r,k));
-  const rows=list.map((r,i)=>{ const c=r.cand; const att=(r.att||[]).slice().sort();
-    return `<tr><td class="num">${i+1}</td><td style="white-space:nowrap">${ed?`<select class="cell w-s" data-iat="${r.id}" data-iat-f="tantoId"><option value="">${esc(r.tanto&&!r.tantoId?r.tanto:"—")}</option>${shownMembers().map(m=>`<option value="${m.id}"${m.id===r.tantoId?" selected":""}>${esc(m.name)}</option>`).join("")}</select>`:esc(r._tanto)}</td>
+  const mf=k=>"m."+ym+"."+k;
+  const rows=list.map((r,i)=>{ const c=r.cand; const m=iatMon(r,ym); const pIn=r._props.filter(p=>ymKey(p.date)===ym);
+    return `<tr${m.att==="参加"?' class="iat-on"':""}><td class="num">${i+1}</td><td style="white-space:nowrap">${ed?`<select class="cell w-s" data-iat="${r.id}" data-iat-f="tantoId"><option value="">${esc(r.tanto&&!r.tantoId?r.tanto:"—")}</option>${shownMembers().map(mm=>`<option value="${mm.id}"${mm.id===r.tantoId?" selected":""}>${esc(mm.name)}</option>`).join("")}</select>`:esc(r._tanto)}</td>
       <td style="min-width:150px"><div style="display:flex;gap:6px;align-items:center">${ed?inp(r,"name","w-name",""):esc(iatVal(r,"name"))}${c?`<button class="pf-btn" data-open-student="${c.id}" tabindex="-1" title="アプリのポートフォリオを開く（担当：${esc(memberName(c.ownerUid))}）">PF</button>`:""}</div>
         <div class="note" style="font-size:10.5px;margin-top:2px">${ed?inp(r,"furigana","w-name iat-sub","ふりがな"):esc(iatVal(r,"furigana"))}</div></td>
       <td>${ed?inp(r,"university","w-uni",""):esc(iatVal(r,"university"))}<div class="rg-line">${regionTag({university:iatVal(r,"university")})}</div></td>
-      <td>${ed?`<select class="cell" data-iat="${r.id}" data-iat-f="gradYear"><option value="">${esc(iatVal(r,"gradYear")||"—")}</option>${M().gradYears.map(g=>`<option${g===r.gradYear?" selected":""}>${esc(g)}</option>`).join("")}</select>`:esc(iatVal(r,"gradYear"))}${r.grade?`<div class="note" style="font-size:10px">${esc(r.grade)}</div>`:""}</td>
+      <td>${ed?`<select class="cell" data-iat="${r.id}" data-iat-f="gradYear"><option value="">${esc(iatVal(r,"gradYear")||"—")}</option>${M().gradYears.map(g=>`<option${g===r.gradYear?" selected":""}>${esc(g)}</option>`).join("")}</select>`:esc(iatVal(r,"gradYear"))}</td>
       <td>${ed?inp(r,"club","w-s",""):esc(iatVal(r,"club"))}</td>
-      <td style="text-align:center"><input type="checkbox" data-iat="${r.id}" data-iat-f="contact"${r.contact?" checked":""}${ed?"":" disabled"}/></td>
-      <td>${ed?`<select class="cell iat-ap ap-${esc(r.apply||"none")}" data-iat="${r.id}" data-iat-f="apply"><option value="">—</option>${IAT_APPLY.map(a=>`<option${a===r.apply?" selected":""}>${a}</option>`).join("")}</select>`:esc(r.apply||"—")}</td>
-      <td style="min-width:180px">${ed?`<input class="cell" style="width:100%" data-iat="${r.id}" data-iat-f="note" value="${esc(r.note||"")}"/>`:esc(r.note||"")}${r.history||r.referrer?`<div class="note" style="font-size:10px;margin-top:2px">${[r.history,r.referrer?"紹介者："+r.referrer:""].filter(Boolean).map(esc).join(" / ")}</div>`:""}</td>
-      <td style="white-space:nowrap">${r._props.map(n=>`<span class="ev-tag">${esc(n.replace(/IAテーブル/,"IA"))}</span>`).join(" ")||'<span class="note">—</span>'}</td>
-      <td style="white-space:nowrap">${att.length?`<span class="iat-att" title="${esc(att.map(d=>slash(d)).join("、"))}">${att.length}回<small>${esc(att.map(md).join("・"))}</small></span>`:'<span class="note">—</span>'}${r.purpose?` <span class="note" title="${esc(r.purpose)}">💬</span>`:""}</td>
+      <td class="iat-m" style="text-align:center"><input type="checkbox" data-iat="${r.id}" data-iat-f="${mf("contact")}"${m.contact?" checked":""}${ed?"":" disabled"}/></td>
+      <td class="iat-m">${ed?`<select class="cell iat-ap ap-${esc(m.apply||"none")}" data-iat="${r.id}" data-iat-f="${mf("apply")}"><option value="">—</option>${IAT_APPLY.map(a=>`<option${a===m.apply?" selected":""}>${a}</option>`).join("")}</select>`:esc(m.apply||"—")}${pIn.length?`<div class="ev-tag" style="margin-top:3px" title="IAAで提案（${esc(pIn.map(p=>p.event+" "+md(p.date)).join("、"))}）">提案 ${esc(md(pIn[0].date))}</div>`:""}</td>
+      <td class="iat-m">${ed?`<select class="cell iat-att at-${esc(m.att||"none")}" data-iat="${r.id}" data-iat-f="${mf("att")}"><option value="">—</option>${IAT_ATT.map(a=>`<option${a===m.att?" selected":""}>${a}</option>`).join("")}</select>`:esc(m.att||"—")}</td>
+      <td class="iat-m" style="min-width:170px">${ed?`<input class="cell" style="width:100%" data-iat="${r.id}" data-iat-f="${mf("note")}" value="${esc(m.note||"")}" placeholder="${esc(ymShort(ym))}の備考"/>`:esc(m.note||"")}</td>
+      <td style="min-width:150px">${ed?`<input class="cell" style="width:100%" data-iat="${r.id}" data-iat-f="memo" value="${esc(r.memo||"")}"/>`:esc(r.memo||"")}${r.referrer?`<div class="note" style="font-size:10px">紹介者：${esc(r.referrer)}</div>`:""}</td>
+      <td style="white-space:nowrap">${r._att.length?`<span class="iat-att-h" title="${esc(r._att.map(ymLabel).join("、"))}">${r._att.length}回<small>${esc(r._att.map(ymShort).join("・"))}</small></span>`:'<span class="note">初</span>'}${r.purpose?` <span class="note" title="参加目的：${esc(r.purpose)}">💬</span>`:""}</td>
       <td>${ed&&!r.virtual?`<button class="btn danger sm" data-iat-del="${r.id}" title="表から外す（アプリの学生データは消えません）">外す</button>`:""}</td></tr>`; }).join("")
-    || `<tr class="empty-row"><td colspan="12">該当する人はいません</td></tr>`;
+    || `<tr class="empty-row"><td colspan="13">該当する人はいません</td></tr>`;
   const chip=(k,l,n)=>`<button class="chip${(f.apply||"")===k?" active":""}" data-iat-ap="${k}">${l}<b>${n}</b></button>`;
-  return `<div class="kpi-cards" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px">
-      <div class="kpi-card"><div class="kpi-l">リスト</div><div class="kpi-v">${all.length}</div><div class="kpi-s">うち提案から ${all.filter(r=>r._props.length).length}</div></div>
-      <div class="kpi-card"><div class="kpi-l">連絡済み</div><div class="kpi-v">${all.filter(r=>r.contact).length}</div></div>
-      <div class="kpi-card"><div class="kpi-l">参加希望</div><div class="kpi-v">${cnt("参加希望")}</div></div>
-      <div class="kpi-card"><div class="kpi-l">検討中・返信待ち</div><div class="kpi-v">${cnt("検討中")+cnt("返信待ち")}</div></div>
-      <div class="kpi-card"><div class="kpi-l">参加したことがある人</div><div class="kpi-v">${all.filter(r=>(r.att||[]).length).length}</div></div></div>
-    <div class="toolbar" style="flex-wrap:wrap;gap:6px">${chip("","すべて",all.length)}${IAT_APPLY.map(a=>chip(a,a,cnt(a))).join("")}${chip("未設定","未設定",cnt("未設定"))}</div>
+  const cnt=k=>all.filter(r=>k==="未設定"?!ap(r):ap(r)===k).length;
+  const monthTabs=months.map(k=>{ const s2=stat(k); return `<button class="iat-mt${k===ym?" on":""}${k===nowK?" now":""}" data-iat-month="${k}"><b>${ymLabel(k)}</b><small>${s2.att?`参加 ${s2.att}`:s2.want?`希望 ${s2.want}`:s2.any?`${s2.any}人`:"—"}</small></button>`; }).join("");
+  const trend=`<details class="iat-trend"${S.iatTrend?" open":""}><summary data-iat-trend>月別の推移を見る</summary><div class="scrollx"><table class="t"><tr><th>開催月</th><th>連絡</th><th>参加希望・済</th><th>検討中・返信待ち</th><th>参加不可</th><th>参加</th><th>欠席</th><th>初参加</th></tr>${months.slice().reverse().map(k=>{ const s2=stat(k); const first=all.filter(r=>r._att[0]===k).length; return `<tr${k===ym?' class="iat-on"':""}><td><button class="ref-x" data-iat-month="${k}">${ymLabel(k)}</button></td><td class="num">${s2.contact}</td><td class="num">${s2.want}</td><td class="num">${s2.think}</td><td class="num">${s2.ng}</td><td class="num"><b>${s2.att}</b></td><td class="num">${s2.abs}</td><td class="num">${first}</td></tr>`; }).join("")}</table></div></details>`;
+  return `<div class="iat-months"><span class="note" style="font-weight:700">開催月</span>${monthTabs}${ed?`<label class="iat-addm" title="開催月を追加">＋ 月を追加<input type="month" data-iat-addm/></label>`:""}</div>
+    <div class="kpi-cards" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px">
+      <div class="kpi-card"><div class="kpi-l">${ymLabel(ym)}の連絡済み</div><div class="kpi-v">${st.contact}</div><div class="kpi-s">リスト全体 ${all.length}人</div></div>
+      <div class="kpi-card"><div class="kpi-l">参加希望・済</div><div class="kpi-v">${st.want}</div></div>
+      <div class="kpi-card"><div class="kpi-l">検討中・返信待ち</div><div class="kpi-v">${st.think}</div></div>
+      <div class="kpi-card"><div class="kpi-l">参加不可</div><div class="kpi-v">${st.ng}</div></div>
+      <div class="kpi-card"><div class="kpi-l">当日の参加</div><div class="kpi-v">${st.att}</div><div class="kpi-s">欠席 ${st.abs}</div></div></div>
+    ${trend}
+    <div class="toolbar" style="flex-wrap:wrap;gap:6px"><span class="note" style="font-weight:700">${ymShort(ym)}の申し込み</span>${chip("","すべて",all.length)}${IAT_APPLY.map(a=>chip(a,a,cnt(a))).join("")}${chip("未設定","未設定",cnt("未設定"))}${chip("参加","当日参加",st.att)}</div>
     <div class="toolbar"><input class="search" id="iatQ" value="${esc(f.q||"")}" placeholder="検索（名前・大学・地域・部活・担当・備考）" style="width:320px"/>
       <label class="filter">担当<select data-iat-tanto><option value="">すべて</option>${tantos.map(t=>`<option${t===f.tanto?" selected":""}>${esc(t)}</option>`).join("")}</select></label>
-      <label class="filter">表示<select data-iat-src><option value="">すべて</option><option value="prop"${f.src==="prop"?" selected":""}>IAAで提案した人</option><option value="att"${f.src==="att"?" selected":""}>参加したことがある人</option></select></label>
+      <label class="filter">表示<select data-iat-src><option value="">リスト全員</option><option value="month"${f.src==="month"?" selected":""}>${ymShort(ym)}に記録がある人</option><option value="prop"${f.src==="prop"?" selected":""}>IAAで提案した人</option><option value="att"${f.src==="att"?" selected":""}>参加したことがある人</option><option value="new"${f.src==="new"?" selected":""}>まだ参加していない人</option></select></label>
       <span class="note">${list.length}件</span><div class="grow"></div>${sortBar({key:sortK,dir:"asc"},[["tanto","担当"],["name","名前"],["apply","申し込み"],["att","参加回数"]],"data-iat-sort")}</div>
-    <div class="scrollx"><table class="t iat-t"><tr>${["No","担当","氏名","大学","学年","部活","連絡","申し込み","備考","提案イベント","参加履歴",""].map(h=>`<th>${h}</th>`).join("")}</tr>${rows}
-      ${ed?`<tr><td colspan="12"><button class="add-row-btn" id="iatAdd">＋ 行を追加</button></td></tr>`:""}</table></div>
-    <p class="note" style="margin-top:6px">IAAの「イベント提案」で「IAテーブル」のつくイベントを選んだ学生は、自動でこの表に載ります（担当はその学生の担当者）。同じ名前の人は1行にまとめます。「PF」でアプリのポートフォリオを開けます。この表はチーム全員が見られます。</p>`;
+    <div class="scrollx"><table class="t iat-t"><tr><th>No</th><th>担当</th><th>氏名</th><th>大学</th><th>学年</th><th>部活</th><th class="iat-mh">連絡</th><th class="iat-mh">申し込み</th><th class="iat-mh">当日</th><th class="iat-mh">${ymShort(ym)}の備考</th><th>メモ（共通）</th><th>参加履歴</th><th></th></tr>
+      <tr class="iat-band"><td colspan="6"></td><td colspan="4">${ymLabel(ym)}の記録</td><td colspan="3"></td></tr>${rows}
+      ${ed?`<tr><td colspan="13"><button class="add-row-btn" id="iatAdd">＋ 行を追加</button></td></tr>`:""}</table></div>
+    <p class="note" style="margin-top:6px">上の「開催月」を切り替えると、その月の連絡・申し込み・当日の出欠・備考を記録できます。名前・大学・担当・メモは全部の月で共通です。IAAの「イベント提案」で「IAテーブル」のつくイベントを選んだ学生は自動でこの表に載り、提案日の月に「提案」と表示されます。この表はチーム全員が見られます。</p>`;
 }
 async function iatSave(id, k, v){
   const rows=iatRows(); const r=rows.find(x=>x.id===id); if(!r) return;
-  const patch={[k]:v, updatedBy:S.me||""};
+  // 月ごとの項目は "m.202701.apply" → Firestore の "months.202701.apply" に保存（他の人の同時編集を消さない）
+  const key = k.startsWith("m.") ? "months."+k.slice(2) : k;
+  const patch={[key]:v, updatedBy:S.me||""};
   try{
-    if(r.virtual){ const c=r.cand; await S.db.collection("iaTable").add({ name:fullName(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"", tantoId:c.ownerUid, candId:c.id, contact:false, apply:"", note:"", att:[], source:"proposal", createdAt:new Date().toISOString(), ...patch }); }
+    if(r.virtual){ const c=r.cand; const base={ name:fullName(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"", tantoId:c.ownerUid, candId:c.id, memo:"", months:{}, source:"proposal", createdAt:new Date().toISOString(), updatedBy:S.me||"" };
+      if(k.startsWith("m.")){ const [,m,f]=k.split("."); base.months={[m]:{[f]:v}}; } else base[k]=v;
+      await S.db.collection("iaTable").add(base); }
     else { if(r.autoLink && !r.candId) patch.candId=r.autoLink; await S.db.doc("iaTable/"+id).update(patch); }
   }catch(e){ writeFailed(e); }
 }
+async function iatAddMonth(v){ const k=String(v||"").replace("-",""); if(!/^\d{6}$/.test(k)) return;
+  const meta=(S.iat||[]).find(r=>r.id==="__meta"); const l=[...new Set([...((meta&&meta.months)||[]),k])].sort();
+  try{ S.iatNewMonth=k; S.iatMonth=k; await S.db.doc("iaTable/__meta").set({months:l}); render(true); toast(`${ymLabel(k)}を追加しました`); }catch(e){ writeFailed(e); } }
 function renderBody(){
   switch(S.tab){
     case "dash": return renderDash(S.me);
@@ -2187,7 +2231,10 @@ function bindApp(){
   $$("[data-iat-del]",app).forEach(b=>b.onclick=()=>{ if(confirm("この人をIAテーブルの表から外しますか？（アプリの学生データは消えません）")) S.db.doc("iaTable/"+b.dataset.iatDel).update({deleted:true}).catch(writeFailed); });
   const iatQ=document.getElementById("iatQ"); if(iatQ){ let comp=false; const go=()=>{ S.iatF={...(S.iatF||{}),q:iatQ.value}; render(true); const q=document.getElementById("iatQ"); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } };
     iatQ.addEventListener("compositionstart",()=>comp=true); iatQ.addEventListener("compositionend",()=>{ comp=false; go(); }); iatQ.addEventListener("input",()=>{ if(!comp) go(); }); }
-  const iatAdd=document.getElementById("iatAdd"); if(iatAdd) iatAdd.onclick=async()=>{ try{ await S.db.collection("iaTable").add({name:"",furigana:"",university:"",gradYear:"",club:"",tantoId:(S.me&&S.me!=="__admin__")?S.me:"",contact:false,apply:"",note:"",att:[],source:"manual",createdAt:new Date().toISOString(),updatedBy:S.me||""}); toast("行を追加しました（一番下、または担当順の位置に出ます）"); }catch(e){ writeFailed(e); } };
+  $$("[data-iat-month]",app).forEach(b=>b.onclick=()=>{ S.iatMonth=b.dataset.iatMonth; render(true); });
+  $$("[data-iat-addm]",app).forEach(el=>el.onchange=()=>iatAddMonth(el.value));
+  $$("[data-iat-trend]",app).forEach(el=>el.onclick=()=>{ S.iatTrend=!S.iatTrend; });
+  const iatAdd=document.getElementById("iatAdd"); if(iatAdd) iatAdd.onclick=async()=>{ try{ await S.db.collection("iaTable").add({name:"",furigana:"",university:"",gradYear:"",club:"",tantoId:(S.me&&S.me!=="__admin__")?S.me:"",memo:"",months:{},source:"manual",createdAt:new Date().toISOString(),updatedBy:S.me||""}); toast("行を追加しました（一番下、または担当順の位置に出ます）"); }catch(e){ writeFailed(e); } };
   $$("[data-ref-to]",app).forEach(el=>el.onchange=()=>{ if(el.value) sendRefer(el.dataset.refTo, el.value); });
   $$("[data-ref-cancel]",app).forEach(b=>b.onclick=()=>{ if(confirm("紹介のオファーを取り消しますか？")) savePatch(b.dataset.refCancel,{referTo:"", referStatus:"", referAt:"", referDoneAt:""}); });
   $$("[data-ref-accept]",app).forEach(b=>b.onclick=()=>{ b.disabled=true; acceptRefer(b.dataset.refAccept); });
