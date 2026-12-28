@@ -2133,7 +2133,7 @@ function renderIat(scope){
     <div class="scrollx"><table class="t iat-t"><tr><th>No</th><th>担当</th><th>氏名</th><th>大学</th><th>学年</th><th>部活</th><th class="iat-mh">連絡</th><th class="iat-mh">申し込み</th><th class="iat-mh">当日</th><th class="iat-mh">${ymShort(ym)}の備考</th><th>メモ（共通）</th><th>参加履歴</th><th></th></tr>
       <tr class="iat-band"><td colspan="6"></td><td colspan="4">${ymLabel(ym)}の記録</td><td colspan="3"></td></tr>${rows}
       ${ed?`<tr><td colspan="13"><button class="add-row-btn" id="iatAdd">＋ 行を追加</button></td></tr>`:""}</table></div>
-    <p class="note" style="margin-top:6px">${scope==="tokyo"?"この表は関東の大学の人（またはIAAで渋谷・東京のIAテーブルを提案した人）です。それ以外の人は「IAテーブル＠大阪」に出ます。":"関東の大学の人は「IAテーブル＠渋谷」に出ます。"}上の「開催月」を切り替えると、その月の連絡・申し込み・当日の出欠・備考を記録できます。名前・大学・担当・メモは全部の月で共通です。IAAの「イベント提案」で「IAテーブル」のつくイベントを選んだ学生は自動でこの表に載り、提案日の月に「提案」と表示されます。この表はチーム全員が見られます。</p>`;
+    <p class="note" style="margin-top:6px">${scope==="tokyo"?"この表は関東の大学の人（またはIAAで渋谷・東京のIAテーブルを提案した人）です。それ以外の人は大阪などのIAテーブルに出ます。":"関東の大学の人は東京（渋谷）のIAテーブルに出ます。"}上の「開催月」を切り替えると、その月の連絡・申し込み・当日の出欠・備考を記録できます。名前・大学・担当・メモは全部の月で共通です。IAAの「イベント提案」で「IAテーブル」のつくイベントを選んだ学生は自動でこの表に載り、提案日の月に「提案」と表示されます。この表はチーム全員が見られます。</p>`;
 }
 async function iatSave(id, k, v){
   const rows=iatRows(); const r=rows.find(x=>x.id===id); if(!r) return;
@@ -2191,7 +2191,7 @@ function render(force){
   const scrolls=[...app.querySelectorAll(".scrollx")].map(el=>[el.scrollLeft,el.scrollTop]);
   const wy=window.scrollY, focus=captureFocus();
   if(S.tab==="admin" && !S.isAdmin) S.tab="dash";
-  if(S.tab==="iat"||S.tab==="iattk"){ S.evSel=S.tab==="iattk"?"IAテーブル＠渋谷":"IAテーブル＠大阪"; S.tab="event"; }
+  if(S.tab==="iat"||S.tab==="iattk"){ const iv=eventNames().filter(isIatEv); S.evSel=(S.tab==="iattk"?iv.find(n=>iatScopeOf(n)==="tokyo"):iv.find(n=>iatScopeOf(n)!=="tokyo"))||""; S.tab="event"; }
   app.innerHTML=renderTop()+`<div class="app-content">`+
 
     (S.stale?`<div class="banner">データの最新状態を確認できていません。通信状態をご確認ください。</div>`:"")+
