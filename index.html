@@ -387,7 +387,7 @@ const DEFAULT_ADMIN_MEMBERS = ["shiromizu","matsuoka"];
 const ADMIN_ALLOWED = ["shiromizu","matsuoka"];
 const TABS = [
   {id:"dash",label:"ダッシュボード"},{id:"apo",label:"アポ目標"},{id:"lead",label:"見込み顧客"},{id:"dm",label:"DM送信"},{id:"sched",label:"日程調整"},
-  {id:"mtg",label:"IAA"},{id:"mag",label:"マガジン"},{id:"event",label:"イベント"},{id:"iat",label:"IAテーブル"},{id:"overview",label:"担当リスト"},{id:"all",label:"全体リスト"},{id:"magall",label:"マガジン全体"},{id:"admin",label:"管理",admin:true}
+  {id:"mtg",label:"IAA"},{id:"mag",label:"マガジン"},{id:"event",label:"イベント"},{id:"iat",label:"IAテーブル"},{id:"iattk",label:"IAテーブル東京"},{id:"overview",label:"担当リスト"},{id:"all",label:"全体リスト"},{id:"magall",label:"マガジン全体"},{id:"admin",label:"管理",admin:true}
 ];
 const STEPS = [
   {field:"interview1",label:"面談1回目"},{field:"interview2",label:"面談2回目"},{field:"interview3",label:"面談3回目"},
@@ -2018,10 +2018,18 @@ function iatRows(){
 const iatVal=(r,k)=> r[k]!==undefined&&r[k]!==""&&r[k]!==null ? r[k] : (r.cand? (k==="name"?fullName(r.cand):k==="furigana"?fullFuri(r.cand):r.cand[k]||"") : "");
 // その月に提案した（提案日がその月の）人
 const iatPropIn = (r,ym) => r._props.some(p=>ymKey(p.date)===ym);
-function renderIat(){
+// 東京の表に入る人：大学が関東、またはIAAで「渋谷」「東京」のIAテーブルを提案した人（「大阪」を提案した人は除く）
+function iatIsTokyo(r){
+  if(r.area==="tokyo") return true; if(r.area==="other") return false;
+  const ev=(r._props||[]).map(p=>p.event).join(" ");
+  if(/大阪/.test(ev) && !/渋谷|東京/.test(ev)) return false;
+  if(/渋谷|東京/.test(ev)) return true;
+  return regionOf(iatVal(r,"university"))==="関東";
+}
+function renderIat(scope){
   if(S.iat===undefined) return `<div class="note" style="padding:20px">読み込み中…</div>`;
   if(S.iatErr==="permission-denied") return `<div class="note" style="padding:20px">IAテーブルのデータを読む権限がありません（管理者にお問い合わせください）</div>`;
-  const months=iatMonths(); const all=iatRows(); const f=S.iatF||{};
+  const months=iatMonths(); const all=iatRows().filter(r=>scope==="tokyo"?iatIsTokyo(r):!iatIsTokyo(r)); const f=S.iatF||{};
   const nowK=`${new Date().getFullYear()}${String(new Date().getMonth()+1).padStart(2,"0")}`;
   // 最初に開く月：今月以降で一番近い、記録のある月（なければ今月）
   if(!S.iatMonth || !months.includes(S.iatMonth)) S.iatMonth = months.find(k=>k>=nowK && all.some(r=>Object.keys(iatMon(r,k)).length)) || nowK;
@@ -2076,7 +2084,7 @@ function renderIat(){
     <div class="scrollx"><table class="t iat-t"><tr><th>No</th><th>担当</th><th>氏名</th><th>大学</th><th>学年</th><th>部活</th><th class="iat-mh">連絡</th><th class="iat-mh">申し込み</th><th class="iat-mh">当日</th><th class="iat-mh">${ymShort(ym)}の備考</th><th>メモ（共通）</th><th>参加履歴</th><th></th></tr>
       <tr class="iat-band"><td colspan="6"></td><td colspan="4">${ymLabel(ym)}の記録</td><td colspan="3"></td></tr>${rows}
       ${ed?`<tr><td colspan="13"><button class="add-row-btn" id="iatAdd">＋ 行を追加</button></td></tr>`:""}</table></div>
-    <p class="note" style="margin-top:6px">上の「開催月」を切り替えると、その月の連絡・申し込み・当日の出欠・備考を記録できます。名前・大学・担当・メモは全部の月で共通です。IAAの「イベント提案」で「IAテーブル」のつくイベントを選んだ学生は自動でこの表に載り、提案日の月に「提案」と表示されます。この表はチーム全員が見られます。</p>`;
+    <p class="note" style="margin-top:6px">${scope==="tokyo"?"このタブは関東の大学の人（またはIAAで渋谷・東京のIAテーブルを提案した人）です。それ以外の人は「IAテーブル」タブに出ます。":"関東の大学の人は「IAテーブル東京」タブに出ます。"}上の「開催月」を切り替えると、その月の連絡・申し込み・当日の出欠・備考を記録できます。名前・大学・担当・メモは全部の月で共通です。IAAの「イベント提案」で「IAテーブル」のつくイベントを選んだ学生は自動でこの表に載り、提案日の月に「提案」と表示されます。この表はチーム全員が見られます。</p>`;
 }
 async function iatSave(id, k, v){
   const rows=iatRows(); const r=rows.find(x=>x.id===id); if(!r) return;
@@ -2106,7 +2114,8 @@ function renderBody(){
     case "dm": return renderDm();
     case "mag": return renderMag(false);
     case "magall": return renderMag(true);
-    case "iat": return renderIat();
+    case "iat": return renderIat("main");
+    case "iattk": return renderIat("tokyo");
     case "admin": return S.isAdmin ? renderAdmin() : `<div class="banner err">この画面は管理者だけが使えます。</div>`;
   }
   return "";
@@ -2234,7 +2243,7 @@ function bindApp(){
   $$("[data-iat-month]",app).forEach(b=>b.onclick=()=>{ S.iatMonth=b.dataset.iatMonth; render(true); });
   $$("[data-iat-addm]",app).forEach(el=>el.onchange=()=>iatAddMonth(el.value));
   $$("[data-iat-trend]",app).forEach(el=>el.onclick=()=>{ S.iatTrend=!S.iatTrend; });
-  const iatAdd=document.getElementById("iatAdd"); if(iatAdd) iatAdd.onclick=async()=>{ try{ await S.db.collection("iaTable").add({name:"",furigana:"",university:"",gradYear:"",club:"",tantoId:(S.me&&S.me!=="__admin__")?S.me:"",memo:"",months:{},source:"manual",createdAt:new Date().toISOString(),updatedBy:S.me||""}); toast("行を追加しました（一番下、または担当順の位置に出ます）"); }catch(e){ writeFailed(e); } };
+  const iatAdd=document.getElementById("iatAdd"); if(iatAdd) iatAdd.onclick=async()=>{ try{ await S.db.collection("iaTable").add({name:"",furigana:"",university:"",gradYear:"",club:"",tantoId:(S.me&&S.me!=="__admin__")?S.me:"",memo:"",months:{},area:S.tab==="iattk"?"tokyo":"other",source:"manual",createdAt:new Date().toISOString(),updatedBy:S.me||""}); toast("行を追加しました（一番下、または担当順の位置に出ます）"); }catch(e){ writeFailed(e); } };
   $$("[data-ref-to]",app).forEach(el=>el.onchange=()=>{ if(el.value) sendRefer(el.dataset.refTo, el.value); });
   $$("[data-ref-cancel]",app).forEach(b=>b.onclick=()=>{ if(confirm("紹介のオファーを取り消しますか？")) savePatch(b.dataset.refCancel,{referTo:"", referStatus:"", referAt:"", referDoneAt:""}); });
   $$("[data-ref-accept]",app).forEach(b=>b.onclick=()=>{ b.disabled=true; acceptRefer(b.dataset.refAccept); });
