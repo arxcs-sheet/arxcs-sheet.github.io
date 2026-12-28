@@ -208,6 +208,10 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .ev-res{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.12);z-index:30;max-height:340px;overflow:auto;padding:4px}.ev-res.open{display:block}
 .ev-hit{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px;flex-wrap:wrap}.ev-hit span{color:var(--sub);font-size:11px}.ev-hit .ev-hs{margin-left:auto}.ev-hit.act,.ev-hit:hover{background:#f3f4f6}.ev-hit.done{opacity:.5}.ev-hit em{font-style:normal;font-size:10px;color:#047857;font-weight:700}
 .ev-ppl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;flex:1}.ev-p{display:inline-flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:999px;padding:4px 6px 4px 12px;font-size:12px;font-weight:700}.ev-p small{opacity:.7;font-weight:500}.ev-p button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;width:18px;height:18px;cursor:pointer;line-height:1;padding:0}
+.ev-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:6px 0 12px}.ev-cards .kpi-l small{font-weight:500;opacity:.7;margin-left:2px}
+.ev-num{border:0;background:transparent;font:inherit;font-weight:700;cursor:pointer;padding:2px 8px;border-radius:8px;color:inherit;min-width:34px}.ev-num:hover:not([disabled]){background:#f3f4f6;text-decoration:underline}.ev-num[disabled]{cursor:default;color:var(--sub);opacity:.6}.ev-num.on{background:#111!important;color:#fff!important;opacity:1!important}.ev-num.big{font-size:26px;font-weight:900;padding:0 6px;margin-top:2px}
+.ev-c-want{border-top:3px solid #10b981}.ev-c-applied{border-top:3px solid #2563eb}.ev-c-think{border-top:3px solid #f59e0b}.ev-c-no{border-top:3px solid #9ca3af}.ev-c-att{border-top:3px solid #15803d}
+.ev-drill{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;background:#fafafa}.ev-drill-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 .ev-pick{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px}.ev-pick-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ev-sum td{vertical-align:top}.ev-pl{display:flex;flex-wrap:wrap;gap:4px}.ev-pchip{display:inline-block;border:1px solid #bbf7d0;background:#f0fdf4;color:#15803d;font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;cursor:pointer}span.ev-pchip{cursor:default}.ev-sub-h{font-size:14px;margin:6px 0 10px}
 .iat-months{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.iat-mt{display:flex;flex-direction:column;align-items:flex-start;border:1px solid var(--line);background:#fff;border-radius:12px;padding:6px 12px;cursor:pointer;line-height:1.25}.iat-mt b{font-size:12.5px}.iat-mt small{font-size:10.5px;color:var(--sub)}.iat-mt.now{border-color:#0d9488}.iat-mt.on{background:#111;color:#fff;border-color:#111}.iat-mt.on small{color:#d1d5db}
@@ -1253,43 +1257,46 @@ function renderMtg(){
    ・ほかのイベント：チーム全員の学生の「参加イベント」の記録（参加／申込／欠席）と、IAAの「イベント提案」から集計 */
 const isIatEv = n => /IAテーブル/.test(n||"");
 const iatScopeOf = n => /渋谷|東京/.test(n||"") ? "tokyo" : "other";
+const EV_CATS=[["want","参加希望"],["applied","申込済"],["think","検討中・返信待ち"],["no","不参加"],["att","当日参加"]];
 function eventSummary(ev){
-  const people=[]; // {key,name,cand,meta,months:{ym:{want,applied,no,att}}}
+  const people=[]; // {key,name,cand,meta,tanto,months:{ym:{want,applied,think,no,att}}}
   if(isIatEv(ev)){
     const sc=iatScopeOf(ev);
     iatRows().filter(r=>sc==="tokyo"?iatIsTokyo(r):!iatIsTokyo(r)).forEach(r=>{ const ms={};
-      Object.keys(r.months||{}).forEach(k=>{ const m=iatMon(r,k); ms[k]={want:m.apply==="参加希望"||m.apply==="検討中", applied:m.apply==="済", no:m.apply==="参加不可"||m.att==="欠席", att:m.att==="参加"}; });
-      r._props.filter(p=>p.event===ev||isIatEv(p.event)).forEach(p=>{ const k=ymKey(p.date); if(/^\d{6}$/.test(k) && !ms[k]) ms[k]={want:true}; });
+      Object.keys(r.months||{}).forEach(k=>{ const m=iatMon(r,k); const o={want:m.apply==="参加希望", applied:m.apply==="済", think:m.apply==="検討中"||m.apply==="返信待ち", no:m.apply==="参加不可"||m.att==="欠席", att:m.att==="参加"}; if(Object.values(o).some(Boolean)) ms[k]=o; });
+      r._props.forEach(p=>{ const k=ymKey(p.date); if(/^\d{6}$/.test(k) && !ms[k]) ms[k]={want:true}; });
       people.push({key:r.id, name:iatVal(r,"name"), cand:r.cand, meta:[iatVal(r,"university"),iatVal(r,"gradYear")].filter(Boolean).join("・"), tanto:r._tanto, months:ms}); });
   } else {
     const def=eventDefByName(ev)||{};
     S.candidates.forEach(c=>{ if(c.deleted || hiddenOwner(c.ownerUid)) return; const ms={};
-      eventsOf(c).filter(e=>e.event===ev).forEach(e=>{ const k=ymKey(e.date||def.date); if(!/^\d{6}$/.test(k)) return; const st=e.status||"参加"; ms[k]={...(ms[k]||{}), att:st==="参加"||!!(ms[k]&&ms[k].att), applied:st==="申込"||!!(ms[k]&&ms[k].applied), no:st==="欠席"||!!(ms[k]&&ms[k].no)}; });
+      eventsOf(c).filter(e=>e.event===ev).forEach(e=>{ const k=ymKey(e.date||def.date); if(!/^\d{6}$/.test(k)) return; const st=e.status||"参加"; const o=ms[k]||{}; if(st==="参加") o.att=true; else if(st==="申込") o.applied=true; else if(st==="欠席") o.no=true; ms[k]=o; });
       proposalsOf(c).filter(p=>p.event===ev).forEach(p=>{ const k=ymKey(p.date||def.date); if(/^\d{6}$/.test(k) && !ms[k]) ms[k]={want:true}; });
       if(!Object.keys(ms).length && !proposalsOf(c).some(p=>p.event===ev) && !eventsOf(c).some(e=>e.event===ev)) return;
       people.push({key:c.id, name:fullName(c)||nameOf(c), cand:c, meta:[c.university,c.gradYear].filter(Boolean).join("・"), tanto:memberName(c.ownerUid), months:ms}); });
   }
   const months=[...new Set(people.flatMap(p=>Object.keys(p.months)))].sort();
-  const byMonth=months.map(k=>{ const l=people.filter(p=>p.months[k]); const g=f=>l.filter(p=>p.months[k][f]);
-    return {k, want:g("want").length, applied:g("applied").length, no:g("no").length, att:g("att")}; });
-  return {people, months, byMonth};
+  const pick=(k,f)=>people.filter(p=>k==="all"?Object.values(p.months).some(m=>m[f]):(p.months[k]&&p.months[k][f]));
+  return {people, months, pick};
 }
 function renderEventPicker(){
   const EV=eventNames(); const sel=S.evSel||""; const q=S.evSelQ||"";
   const ws=words(q); const shown=EV.filter(n=>!ws.length||wordsMatch(ws,n.toLowerCase()));
   const sum=sel?eventSummary(sel):null;
-  const totalAtt=sum?new Set(sum.byMonth.flatMap(m=>m.att.map(p=>p.key))).size:0;
+  const dr=S.evDrill&&S.evDrill.ev===sel?S.evDrill:null;
   const person=p=>p.cand?`<button class="ev-pchip" data-open-student="${p.cand.id}" title="${esc([p.meta,"担当："+(p.tanto||"—")].join(" / "))}">${esc(p.name||"—")}</button>`:`<span class="ev-pchip" title="${esc([p.meta,"担当："+(p.tanto||"—")].join(" / "))}">${esc(p.name||"—")}</span>`;
+  const num=(k,f,n,big)=>`<button class="ev-num${big?" big":""}${dr&&dr.k===k&&dr.f===f?" on":""}" data-evdr="${k}|${f}" ${n?"":"disabled"} title="押すと一覧を表示">${n}</button>`;
+  let drill="";
+  if(sum && dr){ const l=sum.pick(dr.k,dr.f).slice().sort((a,b)=>(a.tanto||"").localeCompare(b.tanto||"","ja")||(a.name||"").localeCompare(b.name||"","ja")); const lab=(EV_CATS.find(c=>c[0]===dr.f)||[])[1];
+    drill=`<div class="ev-drill"><div class="ev-drill-h"><b>${dr.k==="all"?"全期間":ymLabel(dr.k)}の「${esc(lab)}」 ${l.length}人</b><button class="ref-x" data-evdr="">閉じる</button></div>
+      <div class="scrollx"><table class="t"><tr><th>No</th><th>名前</th><th>大学・学年</th><th>担当</th>${dr.k==="all"?"<th>該当する月</th>":""}<th></th></tr>${l.map((p,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(p.name||"—")}</b></td><td>${esc(p.meta||"—")}</td><td>${esc(p.tanto||"—")}</td>${dr.k==="all"?`<td>${esc(Object.keys(p.months).filter(k=>p.months[k][dr.f]).sort().map(ymShort).join("・"))}</td>`:""}<td>${p.cand?`<button class="pf-btn" data-open-student="${p.cand.id}">PF</button>`:""}</td></tr>`).join("")}</table></div></div>`; }
   return `<div class="ev-pick"><div class="ev-pick-h"><b>イベント別に見る</b><input class="search" id="evSelQ" value="${esc(q)}" placeholder="イベントを検索（例：IAテーブル、VS、渋谷）" style="width:300px"/>${sel?`<button class="ref-x" data-evsel="">選択を外す</button>`:""}</div>
     <div class="evchips" style="margin-top:8px">${shown.map(n=>`<button class="evchip${n===sel?" on":""}" data-evsel="${esc(n)}">${n===sel?"✓ ":""}${esc(n)}</button>`).join("")||'<span class="note">該当するイベントがありません</span>'}</div>
-    ${sum?`<div class="kpi-cards" style="grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0">
-        <div class="kpi-card"><div class="kpi-l">リストの人数</div><div class="kpi-v">${sum.people.length}</div><div class="kpi-s">${isIatEv(sel)?(iatScopeOf(sel)==="tokyo"?"関東の大学の人":"関西など関東以外の大学の人"):"提案・申込・参加の記録がある人"}</div></div>
-        <div class="kpi-card"><div class="kpi-l">開催月</div><div class="kpi-v">${sum.months.length}</div><div class="kpi-s">${sum.months.length?esc(ymLabel(sum.months[0]))+"〜":"記録なし"}</div></div>
-        <div class="kpi-card"><div class="kpi-l">参加者数（のべ）</div><div class="kpi-v">${sum.byMonth.reduce((a,m)=>a+m.att.length,0)}</div></div>
-        <div class="kpi-card"><div class="kpi-l">参加したことがある人</div><div class="kpi-v">${totalAtt}</div></div></div>
-      <div class="scrollx"><table class="t ev-sum"><tr><th>開催月</th><th>参加希望</th><th>申込済</th><th>不参加</th><th>参加者数</th><th>参加したリスト</th></tr>
-        ${sum.byMonth.slice().reverse().map(m=>`<tr><td style="white-space:nowrap"><b>${ymLabel(m.k)}</b></td><td class="num">${m.want}</td><td class="num">${m.applied}</td><td class="num">${m.no}</td><td class="num"><b>${m.att.length}</b></td><td>${m.att.length?`<div class="ev-pl">${m.att.map(person).join("")}</div>`:'<span class="note">—</span>'}</td></tr>`).join("")||'<tr class="empty-row"><td colspan="6">まだ記録がありません</td></tr>'}</table></div>
-      <p class="note" style="margin-top:4px">${isIatEv(sel)?"参加希望＝申し込みが「参加希望」「検討中」（またはその月にIAAで提案）／申込済＝「済」／不参加＝「参加不可」か当日「欠席」／参加者＝当日「参加」。下の表で月ごとに記録できます。":"参加希望＝IAAでこのイベントを提案した人／申込済＝参加イベントの状態が「申込」／不参加＝「欠席」／参加者＝「参加」。月は参加日（なければイベントの日付・提案日）で数えます。"}</p>`:`<p class="note" style="margin-top:6px">イベントを選ぶと、リストの人数・月ごとの進捗（参加希望・申込済・不参加）・月ごとの参加者を見られます。</p>`}</div>`;
+    ${sum?`<div class="note" style="margin:10px 0 4px">リストの人数 <b style="color:var(--ink,#111);font-size:14px">${sum.people.length}人</b>（${isIatEv(sel)?(iatScopeOf(sel)==="tokyo"?"関東の大学の人":"関西など関東以外の大学の人"):"提案・申込・参加の記録がある人"}）・開催月 ${sum.months.length}か月　<span style="opacity:.8">数字を押すと、その人の一覧が出ます</span></div>
+      <div class="ev-cards">${EV_CATS.map(([f,l])=>`<div class="kpi-card ev-c-${f}"><div class="kpi-l">${l}<small>（全期間・人）</small></div>${num("all",f,sum.pick("all",f).length,true)}</div>`).join("")}</div>
+      <div class="scrollx"><table class="t ev-sum"><tr><th>開催月</th>${EV_CATS.map(([f,l])=>`<th class="ev-h-${f}">${l}</th>`).join("")}<th>当日参加したリスト</th></tr>
+        ${sum.months.slice().reverse().map(k=>`<tr><td style="white-space:nowrap"><b>${ymLabel(k)}</b></td>${EV_CATS.map(([f])=>`<td class="num">${num(k,f,sum.pick(k,f).length)}</td>`).join("")}<td>${sum.pick(k,"att").length?`<div class="ev-pl">${sum.pick(k,"att").map(person).join("")}</div>`:'<span class="note">—</span>'}</td></tr>`).join("")||'<tr class="empty-row"><td colspan="7">まだ記録がありません</td></tr>'}</table></div>
+      ${drill}
+      <p class="note" style="margin-top:4px">${isIatEv(sel)?"参加希望＝申し込みが「参加希望」（またはその月にIAAで提案）／申込済＝「済」／検討中・返信待ち＝「検討中」「返信待ち」／不参加＝「参加不可」か当日「欠席」／当日参加＝当日「参加」。下の表で月ごとに記録できます。":"参加希望＝IAAでこのイベントを提案した人／申込済＝参加イベントの状態が「申込」／検討中・返信待ち＝（このイベントでは記録なし）／不参加＝「欠席」／当日参加＝「参加」。月は参加日（なければイベントの日付・提案日）で数えます。"}</p>`:`<p class="note" style="margin-top:6px">イベントを選ぶと、リストの人数と、月ごとの参加希望・申込済・検討中・返信待ち・不参加・当日参加を見られます。</p>`}</div>`;
 }
 function renderEvent(){
   const picker=renderEventPicker();
@@ -2090,12 +2097,13 @@ function renderIat(scope){
   if(!S.iatMonth || !months.includes(S.iatMonth)) S.iatMonth = months.find(k=>k>=nowK && all.some(r=>Object.keys(iatMon(r,k)).length)) || nowK;
   const ym=S.iatMonth;
   const has=(r,k)=>{ const m=iatMon(r,k); return !!(m.contact||m.apply||m.att||m.note) || iatPropIn(r,k); };
-  const stat=k=>{ const l=all.map(r=>iatMon(r,k)); return {contact:l.filter(m=>m.contact).length, want:l.filter(m=>m.apply==="参加希望"||m.apply==="済").length, think:l.filter(m=>m.apply==="検討中"||m.apply==="返信待ち").length, ng:l.filter(m=>m.apply==="参加不可").length, att:l.filter(m=>m.att==="参加").length, abs:l.filter(m=>m.att==="欠席").length, any:all.filter(r=>has(r,k)).length}; };
+  const stat=k=>{ const l=all.map(r=>iatMon(r,k)); return {want2:l.filter(m=>m.apply==="参加希望").length, applied:l.filter(m=>m.apply==="済").length, no:l.filter(m=>m.apply==="参加不可"||m.att==="欠席").length, contact:l.filter(m=>m.contact).length, want:l.filter(m=>m.apply==="参加希望"||m.apply==="済").length, think:l.filter(m=>m.apply==="検討中"||m.apply==="返信待ち").length, ng:l.filter(m=>m.apply==="参加不可").length, att:l.filter(m=>m.att==="参加").length, abs:l.filter(m=>m.att==="欠席").length, any:all.filter(r=>has(r,k)).length}; };
   const st=stat(ym);
   const ws=words(f.q);
   const tantos=[...new Set(all.map(r=>r._tanto).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"));
   const ap=r=>iatMon(r,ym).apply||"";
-  let list=all.filter(r=>(!f.tanto||r._tanto===f.tanto) && (!f.apply||(f.apply==="未設定"?!ap(r):f.apply==="参加"?iatMon(r,ym).att==="参加":ap(r)===f.apply))
+  const catHit=(r,k)=>{ const m=iatMon(r,ym); return k==="want"?m.apply==="参加希望":k==="applied"?m.apply==="済":k==="think"?(m.apply==="検討中"||m.apply==="返信待ち"):k==="no"?(m.apply==="参加不可"||m.att==="欠席"):k==="att"?m.att==="参加":true; };
+  let list=all.filter(r=>(!f.cat||catHit(r,f.cat)) && (!f.tanto||r._tanto===f.tanto) && (!f.apply||(f.apply==="未設定"?!ap(r):f.apply==="参加"?iatMon(r,ym).att==="参加":ap(r)===f.apply))
     && (!f.src||(f.src==="month"?has(r,ym):f.src==="prop"?r._props.length:f.src==="att"?r._att.length:f.src==="new"?!r._att.length:true))
     && (!ws.length||wordsMatch(ws,[iatVal(r,"name"),iatVal(r,"name").replace(/\s/g,""),iatVal(r,"furigana"),iatVal(r,"university"),regionOf(iatVal(r,"university")),iatVal(r,"club"),r._tanto,r.memo,iatMon(r,ym).note,r.referrer,r.purpose,r._props.map(p=>p.event).join(" ")].join(" ").toLowerCase())));
   const sortK=(S.iatSort&&S.iatSort.key)||"tanto";
@@ -2123,14 +2131,10 @@ function renderIat(scope){
   const chip=(k,l,n)=>`<button class="chip${(f.apply||"")===k?" active":""}" data-iat-ap="${k}">${l}<b>${n}</b></button>`;
   const cnt=k=>all.filter(r=>k==="未設定"?!ap(r):ap(r)===k).length;
   const monthTabs=months.map(k=>{ const s2=stat(k); return `<button class="iat-mt${k===ym?" on":""}${k===nowK?" now":""}" data-iat-month="${k}"><b>${ymLabel(k)}</b><small>${s2.att?`参加 ${s2.att}`:s2.want?`希望 ${s2.want}`:s2.any?`${s2.any}人`:"—"}</small></button>`; }).join("");
-  const trend=`<details class="iat-trend"${S.iatTrend?" open":""}><summary data-iat-trend>月別の推移を見る</summary><div class="scrollx"><table class="t"><tr><th>開催月</th><th>連絡</th><th>参加希望・済</th><th>検討中・返信待ち</th><th>参加不可</th><th>参加</th><th>欠席</th><th>初参加</th></tr>${months.slice().reverse().map(k=>{ const s2=stat(k); const first=all.filter(r=>r._att[0]===k).length; return `<tr${k===ym?' class="iat-on"':""}><td><button class="ref-x" data-iat-month="${k}">${ymLabel(k)}</button></td><td class="num">${s2.contact}</td><td class="num">${s2.want}</td><td class="num">${s2.think}</td><td class="num">${s2.ng}</td><td class="num"><b>${s2.att}</b></td><td class="num">${s2.abs}</td><td class="num">${first}</td></tr>`; }).join("")}</table></div></details>`;
+  const trend=`<details class="iat-trend"${S.iatTrend?" open":""}><summary data-iat-trend>月別の推移を見る</summary><div class="scrollx"><table class="t"><tr><th>開催月</th><th>連絡</th><th>参加希望</th><th>申込済</th><th>検討中・返信待ち</th><th>不参加</th><th>当日参加</th><th>初参加</th></tr>${months.slice().reverse().map(k=>{ const s2=stat(k); const first=all.filter(r=>r._att[0]===k).length; return `<tr${k===ym?' class="iat-on"':""}><td><button class="ref-x" data-iat-month="${k}">${ymLabel(k)}</button></td><td class="num">${s2.contact}</td><td class="num">${s2.want2}</td><td class="num">${s2.applied}</td><td class="num">${s2.think}</td><td class="num">${s2.no}</td><td class="num"><b>${s2.att}</b></td><td class="num">${first}</td></tr>`; }).join("")}</table></div></details>`;
   return `<div class="iat-months"><span class="note" style="font-weight:700">開催月</span>${monthTabs}${ed?`<label class="iat-addm" title="開催月を追加">＋ 月を追加<input type="month" data-iat-addm/></label>`:""}</div>
-    <div class="kpi-cards" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px">
-      <div class="kpi-card"><div class="kpi-l">${ymLabel(ym)}の連絡済み</div><div class="kpi-v">${st.contact}</div><div class="kpi-s">リスト全体 ${all.length}人</div></div>
-      <div class="kpi-card"><div class="kpi-l">参加希望・済</div><div class="kpi-v">${st.want}</div></div>
-      <div class="kpi-card"><div class="kpi-l">検討中・返信待ち</div><div class="kpi-v">${st.think}</div></div>
-      <div class="kpi-card"><div class="kpi-l">参加不可</div><div class="kpi-v">${st.ng}</div></div>
-      <div class="kpi-card"><div class="kpi-l">当日の参加</div><div class="kpi-v">${st.att}</div><div class="kpi-s">欠席 ${st.abs}</div></div></div>
+    <div class="ev-cards">${[["want","参加希望",st.want2],["applied","申込済",st.applied],["think","検討中・返信待ち",st.think],["no","不参加",st.no],["att","当日参加",st.att]].map(([k,l,n])=>`<div class="kpi-card ev-c-${k}"><div class="kpi-l">${ymShort(ym)}の${l}</div><button class="ev-num big${f.cat===k?" on":""}" data-iat-cat="${k}" ${n?"":"disabled"} title="押すと下の表をこの人たちに絞り込み">${n}</button></div>`).join("")}</div>
+    <div class="note" style="margin:-4px 0 10px">${ymLabel(ym)}の連絡済み ${st.contact}人 ／ リスト全体 ${all.length}人${f.cat?`　<button class="ref-x" data-iat-cat="">絞り込みを解除</button>`:""}</div>
     ${trend}
     <div class="toolbar" style="flex-wrap:wrap;gap:6px"><span class="note" style="font-weight:700">${ymShort(ym)}の申し込み</span>${chip("","すべて",all.length)}${IAT_APPLY.map(a=>chip(a,a,cnt(a))).join("")}${chip("未設定","未設定",cnt("未設定"))}${chip("参加","当日参加",st.att)}</div>
     <div class="toolbar"><input class="search" id="iatQ" value="${esc(f.q||"")}" placeholder="検索（名前・大学・地域・部活・担当・備考）" style="width:320px"/>
@@ -2290,7 +2294,8 @@ function bindApp(){
   $$("[data-lead-filter]",app).forEach(s=>s.onchange=()=>{ S.leadFilter={...S.leadFilter,[s.dataset.leadFilter]:s.value}; render(true); });
   $$("[data-lead-filter-clear]",app).forEach(b=>b.onclick=()=>{ S.leadFilter={}; render(true); });
   $$("[data-iat]",app).forEach(el=>el.onchange=()=>iatSave(el.dataset.iat, el.dataset.iatF, el.type==="checkbox"?el.checked:el.value.trim()));
-  $$("[data-iat-ap]",app).forEach(b=>b.onclick=()=>{ S.iatF={...(S.iatF||{}),apply:b.dataset.iatAp}; render(true); });
+  $$("[data-iat-ap]",app).forEach(b=>b.onclick=()=>{ S.iatF={...(S.iatF||{}),apply:b.dataset.iatAp,cat:""}; render(true); });
+  $$("[data-iat-cat]",app).forEach(b=>b.onclick=()=>{ const k=b.dataset.iatCat; const cur=(S.iatF||{}).cat; S.iatF={...(S.iatF||{}),cat:cur===k?"":k,apply:""}; S.limit={...(S.limit||{}),iat:PAGE}; render(true); });
   $$("[data-iat-tanto]",app).forEach(el=>el.onchange=()=>{ S.iatF={...(S.iatF||{}),tanto:el.value}; render(true); });
   $$("[data-iat-src]",app).forEach(el=>el.onchange=()=>{ S.iatF={...(S.iatF||{}),src:el.value}; render(true); });
   $$("[data-iat-sort]",app).forEach(b=>b.onclick=()=>{ S.iatSort={key:b.dataset.iatSort}; render(true); });
@@ -2395,6 +2400,7 @@ function bindApp(){
     S.evPick=[]; S.evPeople=[]; S.evQ=""; render(true);
     toast(added?`${people}人に${added}件の参加を登録しました`:"選んだ組み合わせはすべて登録済みでした",3500); };
   const evf=document.getElementById("evFilter"); if(evf) evf.onchange=()=>{ S.eventFilter=evf.value; S.evSel=evf.value; render(true); };
+  $$("[data-evdr]",app).forEach(b=>b.onclick=()=>{ const v=b.dataset.evdr; if(!v){ S.evDrill=null; } else { const [k,f]=v.split("|"); S.evDrill=(S.evDrill&&S.evDrill.k===k&&S.evDrill.f===f&&S.evDrill.ev===S.evSel)?null:{ev:S.evSel,k,f}; } render(true); if(S.evDrill){ const d=document.querySelector(".ev-drill"); if(d) d.scrollIntoView({block:"nearest",behavior:"smooth"}); } });
   $$("[data-evsel]",app).forEach(b=>b.onclick=()=>{ S.evSel=b.dataset.evsel; S.eventFilter=isIatEv(S.evSel)?"":S.evSel; render(true); });
   const evSelQ=document.getElementById("evSelQ"); if(evSelQ){ let comp=false; const go=()=>{ S.evSelQ=evSelQ.value; render(true); const q=document.getElementById("evSelQ"); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } };
     evSelQ.addEventListener("compositionstart",()=>comp=true); evSelQ.addEventListener("compositionend",()=>{ comp=false; go(); }); evSelQ.addEventListener("input",()=>{ if(!comp) go(); });
