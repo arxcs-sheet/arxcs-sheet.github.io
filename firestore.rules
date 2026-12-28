@@ -52,6 +52,11 @@ service cloud.firestore {
       allow read, write: if canUse();
     }
 
+    // IAテーブル（チームで共有する参加者管理）：チームのメンバーなら読み書きできる
+    match /iaTable/{id} {
+      allow read, write: if canUse();
+    }
+
     match /apoGoals/{id} {
       allow read, write: if canUse();
     }

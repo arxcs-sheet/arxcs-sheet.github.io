@@ -208,6 +208,8 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .ev-res{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.12);z-index:30;max-height:340px;overflow:auto;padding:4px}.ev-res.open{display:block}
 .ev-hit{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px;flex-wrap:wrap}.ev-hit span{color:var(--sub);font-size:11px}.ev-hit .ev-hs{margin-left:auto}.ev-hit.act,.ev-hit:hover{background:#f3f4f6}.ev-hit.done{opacity:.5}.ev-hit em{font-style:normal;font-size:10px;color:#047857;font-weight:700}
 .ev-ppl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;flex:1}.ev-p{display:inline-flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:999px;padding:4px 6px 4px 12px;font-size:12px;font-weight:700}.ev-p small{opacity:.7;font-weight:500}.ev-p button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;width:18px;height:18px;cursor:pointer;line-height:1;padding:0}
+.iat-t td{vertical-align:top}.iat-t .w-name{width:110px}.iat-sub{font-size:10.5px!important;padding:2px 6px!important;color:var(--sub)}.ev-tag{display:inline-block;font-size:10.5px;font-weight:700;background:#ccfbf1;color:#0f766e;border-radius:999px;padding:1px 8px}
+.iat-att{font-weight:800;font-size:12px}.iat-att small{display:block;font-weight:500;color:var(--sub);font-size:10px}.iat-ap.ap-参加希望{background:#ecfdf5;color:#047857;font-weight:700}.iat-ap.ap-検討中,.iat-ap.ap-返信待ち{background:#fffbeb;color:#b45309;font-weight:700}.iat-ap.ap-参加不可{background:#f3f4f6;color:#6b7280}.iat-ap.ap-済{background:#eff6ff;color:#1d4ed8;font-weight:700}
 .ref-box{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:10.5px;font-weight:700;border-radius:8px;padding:2px 7px;white-space:nowrap;width:max-content}.ref-box small{font-weight:600;opacity:.75}.ref-box.wait{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}.ref-box.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}.ref-box.ng{background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb}
 .ref-x{border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer;font-size:10.5px;padding:0}.ref-sel{margin-top:4px;font-size:11px;max-width:130px;border-color:#fdba74!important;background:#fff7ed}
 .ref-step{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;font-weight:700;color:var(--sub);margin:6px 0 2px}.ref-step .ref-box,.ref-step .ref-sel{margin-top:0}
@@ -380,7 +382,7 @@ const DEFAULT_ADMIN_MEMBERS = ["shiromizu","matsuoka"];
 const ADMIN_ALLOWED = ["shiromizu","matsuoka"];
 const TABS = [
   {id:"dash",label:"ダッシュボード"},{id:"apo",label:"アポ目標"},{id:"lead",label:"見込み顧客"},{id:"dm",label:"DM送信"},{id:"sched",label:"日程調整"},
-  {id:"mtg",label:"IAA"},{id:"mag",label:"マガジン"},{id:"event",label:"イベント"},{id:"overview",label:"担当リスト"},{id:"all",label:"全体リスト"},{id:"magall",label:"マガジン全体"},{id:"admin",label:"管理",admin:true}
+  {id:"mtg",label:"IAA"},{id:"mag",label:"マガジン"},{id:"event",label:"イベント"},{id:"iat",label:"IAテーブル"},{id:"overview",label:"担当リスト"},{id:"all",label:"全体リスト"},{id:"magall",label:"マガジン全体"},{id:"admin",label:"管理",admin:true}
 ];
 const STEPS = [
   {field:"interview1",label:"面談1回目"},{field:"interview2",label:"面談2回目"},{field:"interview3",label:"面談3回目"},
@@ -1976,6 +1978,77 @@ function renderReferInbox(){
       return `<div class="ref-row"><div class="ref-main"><span class="pn" data-open-student="${c.id}" title="紹介元の学生情報・ポートフォリオを開く">${esc(nameOf(c)||"（名前未入力）")}</span><span class="note">${esc(meta)}</span><span class="note">紹介者：<b>${esc(memberName(c.referBy||c.ownerUid))}</b>（${esc(md(c.referAt||""))}）</span>${snsHandle(c)?`<span class="note">@${esc(snsHandle(c))}</span>`:""}</div>
       <div class="ref-act"><button class="btn sm primary" data-ref-accept="${c.id}">承認して追加</button><button class="btn sm" data-ref-decline="${c.id}">辞退</button></div></div>`; }).join(""):""}</div>`;
 }
+/* ================== 画面：IAテーブル（チーム全員で見る参加者管理） ==================
+   ・iaTable コレクション：シートから取り込んだ人・この画面で追加した人・提案から自動で載った人の「連絡／申し込み／備考」などを保存
+   ・IAAの「イベント提案」で名前に「IAテーブル」が入るイベントを選んだ学生は、自動でこの表に出る（同じ人は1行にまとめる） */
+const IAT_APPLY=["未連絡","返信待ち","検討中","参加希望","参加不可","済"];
+const isIatEvent = n => /IAテーブル/.test(n||"");
+const iatKey = n => String(n||"").normalize("NFKC").replace(/[\s　]+/g,"").replace(/﨑/g,"崎");
+function iatRows(){
+  const docs=(S.iat||[]).filter(r=>!r.deleted);
+  const byCand=new Map(docs.filter(r=>r.candId).map(r=>[r.candId,r]));
+  const byName=new Map(); docs.forEach(r=>{ const k=iatKey(r.name); if(k&&!byName.has(k)) byName.set(k,r); });
+  const rows=docs.map(r=>({...r, cand:r.candId?(S.cmap&&S.cmap.get(r.candId))||S.candidates.find(c=>c.id===r.candId):null}));
+  // 提案から自動で載る人（まだ表に行がない人だけ）
+  S.candidates.forEach(c=>{ if(c.deleted || hiddenOwner(c.ownerUid)) return; const pr=proposalsOf(c).filter(p=>isIatEvent(p.event)); if(!pr.length) return;
+    if(byCand.has(c.id)) return; const same=byName.get(iatKey(fullName(c))); if(same && !same.candId){ const r=rows.find(x=>x.id===same.id); if(r){ r.cand=c; r.autoLink=c.id; } return; } if(same) return;
+    rows.push({id:"auto_"+c.id, virtual:true, cand:c, candId:c.id, name:fullName(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"", tantoId:c.ownerUid, tanto:"", contact:false, apply:"", note:"", att:[], source:"proposal"}); });
+  rows.forEach(r=>{ const c=r.cand; r._props=c?proposalsOf(c).filter(p=>isIatEvent(p.event)).map(p=>p.event):[]; r._tanto=r.tantoId?memberName(r.tantoId):(r.tanto||(c?memberName(c.ownerUid):"")); });
+  return rows;
+}
+const iatVal=(r,k)=> r[k]!==undefined&&r[k]!==""&&r[k]!==null ? r[k] : (r.cand? (k==="name"?fullName(r.cand):k==="furigana"?fullFuri(r.cand):r.cand[k]||"") : "");
+function renderIat(){
+  if(S.iat===undefined) return `<div class="note" style="padding:20px">読み込み中…</div>`;
+  if(S.iatErr==="permission-denied") return `<div class="note" style="padding:20px">IAテーブルのデータを読む権限がありません（管理者にお問い合わせください）</div>`;
+  const all=iatRows(); const f=S.iatF||{};
+  const ws=words(f.q);
+  const tantos=[...new Set(all.map(r=>r._tanto).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja"));
+  let list=all.filter(r=>(!f.tanto||r._tanto===f.tanto) && (!f.apply||(f.apply==="未設定"?!r.apply:r.apply===f.apply)) && (!f.src||(f.src==="prop"?r._props.length:f.src==="att"?(r.att||[]).length:true))
+    && (!ws.length||wordsMatch(ws,[iatVal(r,"name"),iatVal(r,"name").replace(/\s/g,""),iatVal(r,"furigana"),iatVal(r,"university"),regionOf(iatVal(r,"university")),iatVal(r,"club"),r._tanto,r.note,r.referrer,r.purpose,r._props.join(" ")].join(" ").toLowerCase())));
+  const sortK=(S.iatSort&&S.iatSort.key)||"tanto";
+  const ord=r=>IAT_APPLY.indexOf(r.apply||"未連絡");
+  list.sort((a,b)=> sortK==="registered" ? String(a.createdAt||"").localeCompare(String(b.createdAt||"")) : sortK==="apply" ? (ord(b)===3)-(ord(a)===3) || ord(a)-ord(b) : sortK==="name" ? (iatVal(a,"furigana")||iatVal(a,"name")).localeCompare(iatVal(b,"furigana")||iatVal(b,"name"),"ja") : sortK==="att" ? (b.att||[]).length-(a.att||[]).length : (a._tanto||"ん").localeCompare(b._tanto||"ん","ja") || (iatVal(a,"furigana")||"").localeCompare(iatVal(b,"furigana")||"","ja"));
+  const cnt=k=>all.filter(r=>k==="未設定"?!r.apply:r.apply===k).length;
+  const ed=S.canWrite;
+  const inp=(r,k,cls,ph)=>ed?`<input class="cell ${cls||""}" data-iat="${r.id}" data-iat-f="${k}" value="${esc(r[k]||"")}" placeholder="${esc(ph||iatVal(r,k)||"")}"/>`:esc(r[k]||iatVal(r,k));
+  const rows=list.map((r,i)=>{ const c=r.cand; const att=(r.att||[]).slice().sort();
+    return `<tr><td class="num">${i+1}</td><td style="white-space:nowrap">${ed?`<select class="cell w-s" data-iat="${r.id}" data-iat-f="tantoId"><option value="">${esc(r.tanto&&!r.tantoId?r.tanto:"—")}</option>${shownMembers().map(m=>`<option value="${m.id}"${m.id===r.tantoId?" selected":""}>${esc(m.name)}</option>`).join("")}</select>`:esc(r._tanto)}</td>
+      <td style="min-width:150px"><div style="display:flex;gap:6px;align-items:center">${ed?inp(r,"name","w-name",""):esc(iatVal(r,"name"))}${c?`<button class="pf-btn" data-open-student="${c.id}" tabindex="-1" title="アプリのポートフォリオを開く（担当：${esc(memberName(c.ownerUid))}）">PF</button>`:""}</div>
+        <div class="note" style="font-size:10.5px;margin-top:2px">${ed?inp(r,"furigana","w-name iat-sub","ふりがな"):esc(iatVal(r,"furigana"))}</div></td>
+      <td>${ed?inp(r,"university","w-uni",""):esc(iatVal(r,"university"))}<div class="rg-line">${regionTag({university:iatVal(r,"university")})}</div></td>
+      <td>${ed?`<select class="cell" data-iat="${r.id}" data-iat-f="gradYear"><option value="">${esc(iatVal(r,"gradYear")||"—")}</option>${M().gradYears.map(g=>`<option${g===r.gradYear?" selected":""}>${esc(g)}</option>`).join("")}</select>`:esc(iatVal(r,"gradYear"))}${r.grade?`<div class="note" style="font-size:10px">${esc(r.grade)}</div>`:""}</td>
+      <td>${ed?inp(r,"club","w-s",""):esc(iatVal(r,"club"))}</td>
+      <td style="text-align:center"><input type="checkbox" data-iat="${r.id}" data-iat-f="contact"${r.contact?" checked":""}${ed?"":" disabled"}/></td>
+      <td>${ed?`<select class="cell iat-ap ap-${esc(r.apply||"none")}" data-iat="${r.id}" data-iat-f="apply"><option value="">—</option>${IAT_APPLY.map(a=>`<option${a===r.apply?" selected":""}>${a}</option>`).join("")}</select>`:esc(r.apply||"—")}</td>
+      <td style="min-width:180px">${ed?`<input class="cell" style="width:100%" data-iat="${r.id}" data-iat-f="note" value="${esc(r.note||"")}"/>`:esc(r.note||"")}${r.referrer?`<div class="note" style="font-size:10px">紹介者：${esc(r.referrer)}</div>`:""}</td>
+      <td style="white-space:nowrap">${r._props.map(n=>`<span class="ev-tag">${esc(n.replace(/IAテーブル/,"IA"))}</span>`).join(" ")||'<span class="note">—</span>'}</td>
+      <td style="white-space:nowrap">${att.length?`<span class="iat-att" title="${esc(att.map(d=>slash(d)).join("、"))}">${att.length}回<small>${esc(att.map(md).join("・"))}</small></span>`:'<span class="note">—</span>'}${r.purpose?` <span class="note" title="${esc(r.purpose)}">💬</span>`:""}</td>
+      <td>${ed&&!r.virtual?`<button class="btn danger sm" data-iat-del="${r.id}" title="表から外す（アプリの学生データは消えません）">外す</button>`:""}</td></tr>`; }).join("")
+    || `<tr class="empty-row"><td colspan="12">該当する人はいません</td></tr>`;
+  const chip=(k,l,n)=>`<button class="chip${(f.apply||"")===k?" active":""}" data-iat-ap="${k}">${l}<b>${n}</b></button>`;
+  return `<div class="kpi-cards" style="grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:12px">
+      <div class="kpi-card"><div class="kpi-l">リスト</div><div class="kpi-v">${all.length}</div><div class="kpi-s">うち提案から ${all.filter(r=>r._props.length).length}</div></div>
+      <div class="kpi-card"><div class="kpi-l">連絡済み</div><div class="kpi-v">${all.filter(r=>r.contact).length}</div></div>
+      <div class="kpi-card"><div class="kpi-l">参加希望</div><div class="kpi-v">${cnt("参加希望")}</div></div>
+      <div class="kpi-card"><div class="kpi-l">検討中・返信待ち</div><div class="kpi-v">${cnt("検討中")+cnt("返信待ち")}</div></div>
+      <div class="kpi-card"><div class="kpi-l">参加したことがある人</div><div class="kpi-v">${all.filter(r=>(r.att||[]).length).length}</div></div></div>
+    <div class="toolbar" style="flex-wrap:wrap;gap:6px">${chip("","すべて",all.length)}${IAT_APPLY.map(a=>chip(a,a,cnt(a))).join("")}${chip("未設定","未設定",cnt("未設定"))}</div>
+    <div class="toolbar"><input class="search" id="iatQ" value="${esc(f.q||"")}" placeholder="検索（名前・大学・地域・部活・担当・備考）" style="width:320px"/>
+      <label class="filter">担当<select data-iat-tanto><option value="">すべて</option>${tantos.map(t=>`<option${t===f.tanto?" selected":""}>${esc(t)}</option>`).join("")}</select></label>
+      <label class="filter">表示<select data-iat-src><option value="">すべて</option><option value="prop"${f.src==="prop"?" selected":""}>IAAで提案した人</option><option value="att"${f.src==="att"?" selected":""}>参加したことがある人</option></select></label>
+      <span class="note">${list.length}件</span><div class="grow"></div>${sortBar({key:sortK,dir:"asc"},[["tanto","担当"],["name","名前"],["apply","申し込み"],["att","参加回数"]],"data-iat-sort")}</div>
+    <div class="scrollx"><table class="t iat-t"><tr>${["No","担当","氏名","大学","学年","部活","連絡","申し込み","備考","提案イベント","参加履歴",""].map(h=>`<th>${h}</th>`).join("")}</tr>${rows}
+      ${ed?`<tr><td colspan="12"><button class="add-row-btn" id="iatAdd">＋ 行を追加</button></td></tr>`:""}</table></div>
+    <p class="note" style="margin-top:6px">IAAの「イベント提案」で「IAテーブル」のつくイベントを選んだ学生は、自動でこの表に載ります（担当はその学生の担当者）。同じ名前の人は1行にまとめます。「PF」でアプリのポートフォリオを開けます。この表はチーム全員が見られます。</p>`;
+}
+async function iatSave(id, k, v){
+  const rows=iatRows(); const r=rows.find(x=>x.id===id); if(!r) return;
+  const patch={[k]:v, updatedBy:S.me||""};
+  try{
+    if(r.virtual){ const c=r.cand; await S.db.collection("iaTable").add({ name:fullName(c), furigana:fullFuri(c), university:c.university||"", gradYear:c.gradYear||"", club:c.club||"", tantoId:c.ownerUid, candId:c.id, contact:false, apply:"", note:"", att:[], source:"proposal", createdAt:new Date().toISOString(), ...patch }); }
+    else { if(r.autoLink && !r.candId) patch.candId=r.autoLink; await S.db.doc("iaTable/"+id).update(patch); }
+  }catch(e){ writeFailed(e); }
+}
 function renderBody(){
   switch(S.tab){
     case "dash": return renderDash(S.me);
@@ -1989,13 +2062,14 @@ function renderBody(){
     case "dm": return renderDm();
     case "mag": return renderMag(false);
     case "magall": return renderMag(true);
+    case "iat": return renderIat();
     case "admin": return S.isAdmin ? renderAdmin() : `<div class="banner err">この画面は管理者だけが使えます。</div>`;
   }
   return "";
 }
 function captureFocus(){
   const a=document.activeElement; if(!a || a===document.body || !document.getElementById("app").contains(a)) return null;
-  const attrs=["data-id","data-field","data-draft","id","data-na-input","data-ov-q","data-mem-name","data-master","data-alert","data-qbox","data-qboxr","data-sev","data-sev-f","data-evd","data-evd-f","data-pf-note","data-adm-q"];
+  const attrs=["data-id","data-field","data-draft","id","data-na-input","data-ov-q","data-mem-name","data-master","data-alert","data-qbox","data-qboxr","data-sev","data-sev-f","data-evd","data-evd-f","data-pf-note","data-adm-q","data-iat","data-iat-f"];
   const sel=attrs.filter(k=>a.hasAttribute(k)).map(k=>`[${k}="${CSS.escape(a.getAttribute(k))}"]`).join("");
   if(!sel) return null;
   let s=null,e=null; try{ s=a.selectionStart; e=a.selectionEnd; }catch(x){}
@@ -2105,6 +2179,15 @@ function bindApp(){
   if(ls) bindLiveSearch(ls, v=>{ S.leadQuery=v; S.limit={...(S.limit||{}),lead:PAGE}; });
   $$("[data-lead-filter]",app).forEach(s=>s.onchange=()=>{ S.leadFilter={...S.leadFilter,[s.dataset.leadFilter]:s.value}; render(true); });
   $$("[data-lead-filter-clear]",app).forEach(b=>b.onclick=()=>{ S.leadFilter={}; render(true); });
+  $$("[data-iat]",app).forEach(el=>el.onchange=()=>iatSave(el.dataset.iat, el.dataset.iatF, el.type==="checkbox"?el.checked:el.value.trim()));
+  $$("[data-iat-ap]",app).forEach(b=>b.onclick=()=>{ S.iatF={...(S.iatF||{}),apply:b.dataset.iatAp}; render(true); });
+  $$("[data-iat-tanto]",app).forEach(el=>el.onchange=()=>{ S.iatF={...(S.iatF||{}),tanto:el.value}; render(true); });
+  $$("[data-iat-src]",app).forEach(el=>el.onchange=()=>{ S.iatF={...(S.iatF||{}),src:el.value}; render(true); });
+  $$("[data-iat-sort]",app).forEach(b=>b.onclick=()=>{ S.iatSort={key:b.dataset.iatSort}; render(true); });
+  $$("[data-iat-del]",app).forEach(b=>b.onclick=()=>{ if(confirm("この人をIAテーブルの表から外しますか？（アプリの学生データは消えません）")) S.db.doc("iaTable/"+b.dataset.iatDel).update({deleted:true}).catch(writeFailed); });
+  const iatQ=document.getElementById("iatQ"); if(iatQ){ let comp=false; const go=()=>{ S.iatF={...(S.iatF||{}),q:iatQ.value}; render(true); const q=document.getElementById("iatQ"); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } };
+    iatQ.addEventListener("compositionstart",()=>comp=true); iatQ.addEventListener("compositionend",()=>{ comp=false; go(); }); iatQ.addEventListener("input",()=>{ if(!comp) go(); }); }
+  const iatAdd=document.getElementById("iatAdd"); if(iatAdd) iatAdd.onclick=async()=>{ try{ await S.db.collection("iaTable").add({name:"",furigana:"",university:"",gradYear:"",club:"",tantoId:(S.me&&S.me!=="__admin__")?S.me:"",contact:false,apply:"",note:"",att:[],source:"manual",createdAt:new Date().toISOString(),updatedBy:S.me||""}); toast("行を追加しました（一番下、または担当順の位置に出ます）"); }catch(e){ writeFailed(e); } };
   $$("[data-ref-to]",app).forEach(el=>el.onchange=()=>{ if(el.value) sendRefer(el.dataset.refTo, el.value); });
   $$("[data-ref-cancel]",app).forEach(b=>b.onclick=()=>{ if(confirm("紹介のオファーを取り消しますか？")) savePatch(b.dataset.refCancel,{referTo:"", referStatus:"", referAt:"", referDoneAt:""}); });
   $$("[data-ref-accept]",app).forEach(b=>b.onclick=()=>{ b.disabled=true; acceptRefer(b.dataset.refAccept); });
@@ -2522,6 +2605,7 @@ function startData(){
   const db=S.db, fs=db.fs;
   const fail=e=>{ console.error(e); if(e && e.code==="permission-denied") return; toast("データの取得に失敗しました"+errText(e),6000); };
   db.collection("members").onSnapshot(snap=>{ S.members=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order??0)-(b.order??0)); render(); }, e=>{ S.members=[]; fail(e); render(); });
+  db.collection("iaTable").onSnapshot(snap=>{ S.iat=snap.docs.map(d=>({id:d.id,...d.data()})); render(); }, e=>{ console.warn("IAテーブルの読み込みに失敗",e); S.iat=S.iat||[]; S.iatErr=(e&&e.code)||"error"; render(); });
   db.collection("apoGoals").onSnapshot(snap=>{ const o={}; snap.docs.forEach(d=>{ o[d.id]=d.data(); }); S.apoAll=o; render(); }, fail);
   db.doc("settings/masters").onSnapshot(snap=>{ const d=snap.exists?snap.data():null;
     S.masters=d?{...DEFAULT_MASTERS,...d,universities:Array.isArray(d.universities)?d.universities.map(u=>typeof u==="string"?{name:u,region:"未設定"}:u):[],alert:{...DEFAULT_MASTERS.alert,...(d.alert||{})}}:null; render(); }, fail);
