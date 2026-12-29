@@ -209,6 +209,10 @@ select.cell.mz-st{min-width:118px;font-weight:700}
 .ev-hit{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:transparent;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:12px;flex-wrap:wrap}.ev-hit span{color:var(--sub);font-size:11px}.ev-hit .ev-hs{margin-left:auto}.ev-hit.act,.ev-hit:hover{background:#f3f4f6}.ev-hit.done{opacity:.5}.ev-hit em{font-style:normal;font-size:10px;color:#047857;font-weight:700}
 .ev-ppl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;min-height:32px;flex:1}.ev-p{display:inline-flex;align-items:center;gap:6px;background:#111;color:#fff;border-radius:999px;padding:4px 6px 4px 12px;font-size:12px;font-weight:700}.ev-p small{opacity:.7;font-weight:500}.ev-p button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;width:18px;height:18px;cursor:pointer;line-height:1;padding:0}
 .mz-cards{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}.mz-kc .kpi-l{min-height:22px}.mz-kc .kpi-s{font-size:10px}@media(max-width:900px){.mz-cards{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bn-wrap{margin:12px 0 4px}.bn-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.bn-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}@media(max-width:900px){.bn-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bn-col{border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden;display:flex;flex-direction:column}.bn-h{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;font-size:12px;font-weight:800}.bn-h b{font-size:16px}
+.bn-want .bn-h{background:#ecfdf5;color:#047857}.bn-applied .bn-h{background:#eff6ff;color:#1d4ed8}.bn-think .bn-h{background:#fffbeb;color:#b45309}.bn-no .bn-h{background:#f3f4f6;color:#6b7280}.bn-att .bn-h{background:#dcfce7;color:#15803d}
+.bn-list{max-height:360px;overflow:auto;padding:4px}.bn-p{display:block;width:100%;text-align:left;border:0;background:transparent;padding:5px 8px;border-radius:8px;cursor:pointer;font:inherit}.bn-p:hover{background:#f3f4f6}.bn-p b{display:block;font-size:12.5px}.bn-p small{display:block;font-size:10.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}div.bn-p{cursor:default}
 .ev-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:6px 0 12px}.ev-cards .kpi-l small{font-weight:500;opacity:.7;margin-left:2px}
 .ev-num{border:0;background:transparent;font:inherit;font-weight:700;cursor:pointer;padding:2px 8px;border-radius:8px;color:inherit;min-width:34px}.ev-num:hover:not([disabled]){background:#f3f4f6;text-decoration:underline}.ev-num[disabled]{cursor:default;color:var(--sub);opacity:.6}.ev-num.on{background:#111!important;color:#fff!important;opacity:1!important}.ev-num.big{font-size:26px;font-weight:900;padding:0 6px;margin-top:2px}
 .ev-c-want{border-top:3px solid #10b981}.ev-c-applied{border-top:3px solid #2563eb}.ev-c-think{border-top:3px solid #f59e0b}.ev-c-no{border-top:3px solid #9ca3af}.ev-c-att{border-top:3px solid #15803d}
@@ -1290,13 +1294,24 @@ function renderEventPicker(){
   if(sum && dr){ const l=sum.pick(dr.k,dr.f).slice().sort((a,b)=>(a.tanto||"").localeCompare(b.tanto||"","ja")||(a.name||"").localeCompare(b.name||"","ja")); const lab=(EV_CATS.find(c=>c[0]===dr.f)||[])[1];
     drill=`<div class="ev-drill"><div class="ev-drill-h"><b>${dr.k==="all"?"全期間":ymLabel(dr.k)}の「${esc(lab)}」 ${l.length}人</b><button class="ref-x" data-evdr="">閉じる</button></div>
       <div class="scrollx"><table class="t"><tr><th>No</th><th>名前</th><th>大学・学年</th><th>担当</th>${dr.k==="all"?"<th>該当する月</th>":""}<th></th></tr>${l.map((p,i)=>`<tr><td class="num">${i+1}</td><td><b>${esc(p.name||"—")}</b></td><td>${esc(p.meta||"—")}</td><td>${esc(p.tanto||"—")}</td>${dr.k==="all"?`<td>${esc(Object.keys(p.months).filter(k=>p.months[k][dr.f]).sort().map(ymShort).join("・"))}</td>`:""}<td>${p.cand?`<button class="pf-btn" data-open-student="${p.cand.id}">PF</button>`:""}</td></tr>`).join("")}</table></div></div>`; }
+  // バイネーム表示：月を選ぶと、参加希望・申込済・検討中/返信待ち・不参加・当日参加の人を名前で並べる
+  let board="";
+  if(sum){
+    const bm0=S.evBoard&&S.evBoard.ev===sel?S.evBoard.k:null;
+    const nowK=todayStr().slice(0,7).replace("-","");
+    const bm=bm0 || sum.months.find(k=>k>=nowK) || sum.months[sum.months.length-1] || "all"; // 最初は今月以降で一番近い開催月
+    const col=([f,l])=>{ const l2=sum.pick(bm,f).slice().sort((a,b)=>(a.tanto||"").localeCompare(b.tanto||"","ja")||(a.name||"").localeCompare(b.name||"","ja"));
+      return `<div class="bn-col bn-${f}"><div class="bn-h">${l}<b>${l2.length}</b></div><div class="bn-list">${l2.map(p=>`<${p.cand?`button data-open-student="${p.cand.id}"`:"div"} class="bn-p" title="${esc([p.meta,"担当："+(p.tanto||"—")].join(" / "))}"><b>${esc(p.name||"—")}</b><small>${esc([p.meta,p.tanto].filter(Boolean).join("・"))}</small></${p.cand?"button":"div"}>`).join("")||'<div class="note" style="padding:6px">—</div>'}</div></div>`; };
+    board=`<div class="bn-wrap"><div class="bn-top"><b>バイネームで見る</b><label class="filter">開催月<select data-evboard><option value="all"${bm==="all"?" selected":""}>全期間</option>${sum.months.slice().reverse().map(k=>`<option value="${k}"${k===bm?" selected":""}>${ymLabel(k)}</option>`).join("")}</select></label><span class="note">名前を押すとポートフォリオが開きます</span></div>
+      <div class="bn-grid">${EV_CATS.map(col).join("")}</div></div>`;
+  }
   return `<div class="ev-pick"><div class="ev-pick-h"><b>イベント別に見る</b><input class="search" id="evSelQ" value="${esc(q)}" placeholder="イベントを検索（例：IAテーブル、VS、渋谷）" style="width:300px"/>${sel?`<button class="ref-x" data-evsel="">選択を外す</button>`:""}</div>
     <div class="evchips" style="margin-top:8px">${shown.map(n=>`<button class="evchip${n===sel?" on":""}" data-evsel="${esc(n)}">${n===sel?"✓ ":""}${esc(n)}</button>`).join("")||'<span class="note">該当するイベントがありません</span>'}</div>
     ${sum?`<div class="note" style="margin:10px 0 4px">リストの人数 <b style="color:var(--ink,#111);font-size:14px">${sum.people.length}人</b>（${isIatEv(sel)?(iatScopeOf(sel)==="tokyo"?"関東の大学の人":"関西など関東以外の大学の人"):"提案・申込・参加の記録がある人"}）・開催月 ${sum.months.length}か月　<span style="opacity:.8">数字を押すと、その人の一覧が出ます</span></div>
       <div class="ev-cards">${EV_CATS.map(([f,l])=>`<div class="kpi-card ev-c-${f}"><div class="kpi-l">${l}<small>（全期間・人）</small></div>${num("all",f,sum.pick("all",f).length,true)}</div>`).join("")}</div>
       <div class="scrollx"><table class="t ev-sum"><tr><th>開催月</th>${EV_CATS.map(([f,l])=>`<th class="ev-h-${f}">${l}</th>`).join("")}<th>当日参加したリスト</th></tr>
         ${sum.months.slice().reverse().map(k=>`<tr><td style="white-space:nowrap"><b>${ymLabel(k)}</b></td>${EV_CATS.map(([f])=>`<td class="num">${num(k,f,sum.pick(k,f).length)}</td>`).join("")}<td>${sum.pick(k,"att").length?`<div class="ev-pl">${sum.pick(k,"att").map(person).join("")}</div>`:'<span class="note">—</span>'}</td></tr>`).join("")||'<tr class="empty-row"><td colspan="7">まだ記録がありません</td></tr>'}</table></div>
-      ${drill}
+      ${drill}${board}
       <p class="note" style="margin-top:4px">${isIatEv(sel)?"参加希望＝申し込みが「参加希望」（またはその月にIAAで提案）／申込済＝「済」／検討中・返信待ち＝「検討中」「返信待ち」／不参加＝「参加不可」か当日「欠席」／当日参加＝当日「参加」。下の表で月ごとに記録できます。":"参加希望＝IAAでこのイベントを提案した人／申込済＝参加イベントの状態が「申込」／検討中・返信待ち＝（このイベントでは記録なし）／不参加＝「欠席」／当日参加＝「参加」。月は参加日（なければイベントの日付・提案日）で数えます。"}</p>`:`<p class="note" style="margin-top:6px">イベントを選ぶと、リストの人数と、月ごとの参加希望・申込済・検討中・返信待ち・不参加・当日参加を見られます。</p>`}</div>`;
 }
 function renderEvent(){
@@ -2414,6 +2429,7 @@ function bindApp(){
     S.evPick=[]; S.evPeople=[]; S.evQ=""; render(true);
     toast(added?`${people}人に${added}件の参加を登録しました`:"選んだ組み合わせはすべて登録済みでした",3500); };
   const evf=document.getElementById("evFilter"); if(evf) evf.onchange=()=>{ S.eventFilter=evf.value; S.evSel=evf.value; render(true); };
+  $$("[data-evboard]",app).forEach(el=>el.onchange=()=>{ S.evBoard={ev:S.evSel,k:el.value}; render(true); });
   $$("[data-evdr]",app).forEach(b=>b.onclick=()=>{ const v=b.dataset.evdr; if(!v){ S.evDrill=null; } else { const [k,f]=v.split("|"); S.evDrill=(S.evDrill&&S.evDrill.k===k&&S.evDrill.f===f&&S.evDrill.ev===S.evSel)?null:{ev:S.evSel,k,f}; } render(true); if(S.evDrill){ const d=document.querySelector(".ev-drill"); if(d) d.scrollIntoView({block:"nearest",behavior:"smooth"}); } });
   $$("[data-evsel]",app).forEach(b=>b.onclick=()=>{ S.evSel=b.dataset.evsel; S.eventFilter=isIatEv(S.evSel)?"":S.evSel; render(true); });
   const evSelQ=document.getElementById("evSelQ"); if(evSelQ){ let comp=false; const go=()=>{ S.evSelQ=evSelQ.value; render(true); const q=document.getElementById("evSelQ"); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } };
