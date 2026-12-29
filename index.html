@@ -1312,7 +1312,7 @@ function renderEventPicker(){
       <div class="scrollx"><table class="t ev-sum"><tr><th>開催月</th>${EV_CATS.map(([f,l])=>`<th class="ev-h-${f}">${l}</th>`).join("")}<th>当日参加したリスト</th></tr>
         ${sum.months.slice().reverse().map(k=>`<tr><td style="white-space:nowrap"><b>${ymLabel(k)}</b></td>${EV_CATS.map(([f])=>`<td class="num">${num(k,f,sum.pick(k,f).length)}</td>`).join("")}<td>${sum.pick(k,"att").length?`<div class="ev-pl">${sum.pick(k,"att").map(person).join("")}</div>`:'<span class="note">—</span>'}</td></tr>`).join("")||'<tr class="empty-row"><td colspan="7">まだ記録がありません</td></tr>'}</table></div>
       ${drill}${board}
-      <p class="note" style="margin-top:4px">${isIatEv(sel)?"参加希望＝申し込みが「参加希望」（またはその月にIAAで提案）／申込済＝「済」／検討中・返信待ち＝「検討中」「返信待ち」／不参加＝「参加不可」か当日「欠席」／当日参加＝当日「参加」。下の表で月ごとに記録できます。":"参加希望＝IAAでこのイベントを提案した人／申込済＝参加イベントの状態が「申込」／検討中・返信待ち＝（このイベントでは記録なし）／不参加＝「欠席」／当日参加＝「参加」。月は参加日（なければイベントの日付・提案日）で数えます。"}</p>`:`<p class="note" style="margin-top:6px">イベントを選ぶと、リストの人数と、月ごとの参加希望・申込済・検討中・返信待ち・不参加・当日参加を見られます。</p>`}</div>`;
+      <p class="note" style="margin-top:4px">${isIatEv(sel)?"参加希望＝進捗が「参加希望」（またはその月にIAAで提案）／申込済＝「済」／検討中・返信待ち＝「検討中」「返信待ち」／不参加＝「参加不可」か当日「欠席」／当日参加＝当日「参加」。下の表で月ごとに記録できます。":"参加希望＝IAAでこのイベントを提案した人／申込済＝参加イベントの状態が「申込」／検討中・返信待ち＝（このイベントでは記録なし）／不参加＝「欠席」／当日参加＝「参加」。月は参加日（なければイベントの日付・提案日）で数えます。"}</p>`:`<p class="note" style="margin-top:6px">イベントを選ぶと、リストの人数と、月ごとの参加希望・申込済・検討中・返信待ち・不参加・当日参加を見られます。</p>`}</div>`;
 }
 function renderEvent(){
   const picker=renderEventPicker();
@@ -2165,15 +2165,15 @@ function renderIat(scope){
     <div class="ev-cards">${[["want","参加希望",st.want2],["applied","申込済",st.applied],["think","検討中・返信待ち",st.think],["no","不参加",st.no],["att","当日参加",st.att]].map(([k,l,n])=>`<div class="kpi-card ev-c-${k}"><div class="kpi-l">${ymShort(ym)}の${l}</div><button class="ev-num big${f.cat===k?" on":""}" data-iat-cat="${k}" ${n?"":"disabled"} title="押すと下の表をこの人たちに絞り込み">${n}</button></div>`).join("")}</div>
     <div class="note" style="margin:-4px 0 10px">${ymLabel(ym)}の連絡済み ${st.contact}人 ／ リスト全体 ${all.length}人${f.cat?`　<button class="ref-x" data-iat-cat="">絞り込みを解除</button>`:""}</div>
     ${trend}
-    <div class="toolbar" style="flex-wrap:wrap;gap:6px"><span class="note" style="font-weight:700">${ymShort(ym)}の申し込み</span>${chip("","すべて",all.length)}${IAT_APPLY.map(a=>chip(a,a,cnt(a))).join("")}${chip("未設定","未設定",cnt("未設定"))}${chip("参加","当日参加",st.att)}</div>
+    <div class="toolbar" style="flex-wrap:wrap;gap:6px"><span class="note" style="font-weight:700">${ymShort(ym)}の進捗</span>${chip("","すべて",all.length)}${IAT_APPLY.map(a=>chip(a,a,cnt(a))).join("")}${chip("未設定","未設定",cnt("未設定"))}${chip("参加","当日参加",st.att)}</div>
     <div class="toolbar"><input class="search" id="iatQ" value="${esc(f.q||"")}" placeholder="検索（名前・大学・地域・部活・担当・備考）" style="width:320px"/>
       <label class="filter">担当<select data-iat-tanto><option value="">すべて</option>${tantos.map(t=>`<option${t===f.tanto?" selected":""}>${esc(t)}</option>`).join("")}</select></label>
       <label class="filter">表示<select data-iat-src><option value="">リスト全員</option><option value="month"${f.src==="month"?" selected":""}>${ymShort(ym)}に記録がある人</option><option value="prop"${f.src==="prop"?" selected":""}>IAAで提案した人</option><option value="att"${f.src==="att"?" selected":""}>参加したことがある人</option><option value="new"${f.src==="new"?" selected":""}>まだ参加していない人</option></select></label>
-      <span class="note">${total}件</span><div class="grow"></div>${sortBar({key:sortK,dir:"asc"},[["tanto","担当"],["name","名前"],["apply","申し込み"],["att","参加回数"]],"data-iat-sort")}</div>
-    <div class="scrollx"><table class="t iat-t"><tr><th>No</th><th>担当</th><th>氏名</th><th>大学</th><th>学年</th><th>部活</th><th class="iat-mh">連絡</th><th class="iat-mh">申し込み</th><th class="iat-mh">当日</th><th class="iat-mh">${ymShort(ym)}の備考</th><th>メモ（共通）</th><th>参加履歴</th><th></th></tr>
+      <span class="note">${total}件</span><div class="grow"></div>${sortBar({key:sortK,dir:"asc"},[["tanto","担当"],["name","名前"],["apply","進捗"],["att","参加回数"]],"data-iat-sort")}</div>
+    <div class="scrollx"><table class="t iat-t"><tr><th>No</th><th>担当</th><th>氏名</th><th>大学</th><th>学年</th><th>部活</th><th class="iat-mh">連絡</th><th class="iat-mh">進捗</th><th class="iat-mh">当日</th><th class="iat-mh">${ymShort(ym)}の備考</th><th>メモ（共通）</th><th>参加履歴</th><th></th></tr>
       <tr class="iat-band"><td colspan="6"></td><td colspan="4">${ymLabel(ym)}の記録</td><td colspan="3"></td></tr>${rows}
       ${moreRow("iat",list.length,total,13)}${ed?`<tr><td colspan="13"><button class="add-row-btn" id="iatAdd">＋ 行を追加</button></td></tr>`:""}</table></div>
-    <p class="note" style="margin-top:6px">${scope==="tokyo"?"この表は関東の大学の人（またはIAAで渋谷・東京のIAテーブルを提案した人）です。それ以外の人は大阪などのIAテーブルに出ます。":"関東の大学の人は東京（渋谷）のIAテーブルに出ます。"}上の「開催月」を切り替えると、その月の連絡・申し込み・当日の出欠・備考を記録できます。名前・大学・担当・メモは全部の月で共通です。IAAの「イベント提案」で「IAテーブル」のつくイベントを選んだ学生は自動でこの表に載り、提案日の月に「提案」と表示されます。この表はチーム全員が見られます。</p>`;
+    <p class="note" style="margin-top:6px">${scope==="tokyo"?"この表は関東の大学の人（またはIAAで渋谷・東京のIAテーブルを提案した人）です。それ以外の人は大阪などのIAテーブルに出ます。":"関東の大学の人は東京（渋谷）のIAテーブルに出ます。"}上の「開催月」を切り替えると、その月の連絡・進捗・当日の出欠・備考を記録できます。名前・大学・担当・メモは全部の月で共通です。IAAの「イベント提案」で「IAテーブル」のつくイベントを選んだ学生は自動でこの表に載り、提案日の月に「提案」と表示されます。この表はチーム全員が見られます。</p>`;
 }
 async function iatSave(id, k, v){
   const rows=iatRows(); const r=rows.find(x=>x.id===id); if(!r) return;
